@@ -6,6 +6,7 @@
     "scripts": {
         "start": "node --env-file-if-exists=.env.local src/app/index.js",
         "test": "node --test test/*.test.js",
+        "test:sqlite-compat": "node scripts/check-sqlite-compatibility.js",
         "roster:check": "node scripts/check-roster.js",
         "discord:check": "node --env-file-if-exists=.env.local scripts/check-discord.js",
         "docs:check": "node scripts/check-docs.js",
@@ -23,8 +24,7 @@
         "csv-parse": "^7.0.3",
         "discord.js": "^14.25.1",
         "luxon": "^3.7.2",
-        "nodemailer": "^10.1.4",
-        "sqlite3": "^6.0.1"
+        "nodemailer": "^10.1.4"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
