@@ -16,13 +16,13 @@ Before an upgrade, take a SQLite backup and confirm the test and container check
 
 After deployment, run `npm run discord:check`, inspect the startup log and private alert channel, and confirm `/source` points to the deployed public repository. In a controlled test server, verify enabled capabilities: roster-based access/release/transfer when enabled, and reaction joining/private visibility/read-only archival when shoots are enabled. Avoid manipulating production members to perform smoke tests.
 
-## SQLite driver replacement (rollout pending)
+## SQLite driver replacement
 
-The source replacement uses Node's bundled SQLite in a worker and removes the vulnerable npm `sqlite3`/tar installation chain. This is a separately reviewed, **not deployed** change; neither this PR nor its tests authorize a Coolify restart, volume access, or production rollout. Node 22's SQLite API is still experimental. There is no new schema migration or data conversion; the SQLite file/WAL format, paths, recovery markers and existing migration records remain unchanged.
+The replacement uses Node's bundled SQLite in a worker and removes the npm `sqlite3`/tar installation chain. TVM completed its [production rollout](../deployments/tvm.md#sqlite-driver-rollout) on 2026-12-10. Other installations need their own release and backup. Node 22's SQLite API is still experimental. There is no new schema migration or data conversion; the SQLite file/WAL format, paths, recovery markers and existing migration records remain unchanged.
 
 Before a separately approved rollout, review the exact release diff against the actually deployed commit, not just current main. Do not include unrelated unreleased features or the setup-node Dependabot PR implicitly. Require clean install/checks/audits, the container smoke check, and the synthetic previous-driver round trip described in [development checks](../development/testing.md#sqlite-driver-checks). Record the candidate commit/image, Node/SQLite versions, current schema version, private verified backup, and previous known-good runtime.
 
-For the approved cutover, stop the old process completely, preserve a consistent backup including committed WAL state, retain UID/GID 1000 and mode `0600`, and start exactly one replacement. Use the existing startup, health and controlled-test-server acceptance checks. No live acceptance or backup inspection has been performed by the implementation task.
+For an approved cutover, stop the old process completely, preserve a consistent backup including committed WAL state, retain UID/GID 1000 and mode `0600`, and start exactly one replacement. Use the existing startup, health and controlled-test-server acceptance checks.
 
 Synthetic tests demonstrate that the previous `sqlite3@6.0.1` runtime can read replacement writes at the same schema version. For an approved rollback, stop the replacement first and preserve its latest consistent database/backup; verify the chosen old runtime and schema before reopening it. Do not overwrite newer accepted data with a stale backup merely to change drivers. Earlier schema versions still require their matching snapshot as described in [backup/restore](backup-and-restore.md).
 
