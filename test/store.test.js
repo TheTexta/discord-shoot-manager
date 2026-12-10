@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
-const sqlite3 = require('sqlite3')
+const { DatabaseSync } = require('node:sqlite')
 const Store = require('../src/infrastructure/Store')
 const { uiText } = require('../src/shared/uiText')
 
@@ -127,16 +127,11 @@ test('transfers and repairs can start managing a previously external role', asyn
 test('adds role ownership to a database created by the first email-only release', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tvm-store-'))
     const filename = path.join(dir, 'tvm.db')
-    const db = new sqlite3.Database(filename)
-    await new Promise((resolve, reject) =>
-        db.exec(
-            `CREATE TABLE email_claims (
+    const db = new DatabaseSync(filename)
+    db.exec(`CREATE TABLE email_claims (
         guild_id TEXT NOT NULL, email TEXT NOT NULL, user_id TEXT NOT NULL, created_at INTEGER NOT NULL,
-        PRIMARY KEY (guild_id, email), UNIQUE (guild_id, user_id))`,
-            (error) => (error ? reject(error) : resolve())
-        )
-    )
-    await new Promise((resolve, reject) => db.close((error) => (error ? reject(error) : resolve())))
+        PRIMARY KEY (guild_id, email), UNIQUE (guild_id, user_id))`)
+    db.close()
     const store = new Store(filename, 'd'.repeat(32))
     try {
         await store.ready

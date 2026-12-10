@@ -13,6 +13,34 @@ concurrency:
 
 jobs:
     test:
+        name: ${{ matrix.name }}
+        runs-on: ubuntu-latest
+        strategy:
+            matrix:
+                include:
+                    - node: '22'
+                      name: test
+                    - node: '22.13.0'
+                      name: test (minimum Node)
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: ${{ matrix.node }}
+                  cache: npm
+            - run: npm ci
+            - run: npm run check
+            - run: npm audit --omit=dev --audit-level=moderate
+            - run: npm audit
+
+    container:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - run: docker build -t discord-shoot-manager:test .
+            - run: docker run --rm discord-shoot-manager:test node scripts/check-container.js
+
+    sqlite-compatibility:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -21,12 +49,14 @@ jobs:
                   node-version: '22'
                   cache: npm
             - run: npm ci
-            - run: npm run check
-            - run: npm audit --omit=dev --audit-level=moderate
-
-    container:
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-            - run: docker build -t discord-shoot-manager:test .
-            - run: docker run --rm discord-shoot-manager:test node scripts/check-container.js
+            - name: Reopen disposable previous-driver databases in both directions
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  legacy=$(mktemp -d "$RUNNER_TEMP/previous-sqlite-runtime.XXXXXX")
+                  trap 'rm -rf "$legacy"' EXIT
+                  # Known previous dependencies exist only in this disposable fixture writer.
+                  git fetch --depth=1 origin 8af761e9b2215e0ec50b5256f2f017e71669c9ac
+                  git archive 8af761e9b2215e0ec50b5256f2f017e71669c9ac | tar -x -C "$legacy"
+                  npm ci --prefix "$legacy" --omit=dev
+                  npm run test:sqlite-compat -- "$legacy"
