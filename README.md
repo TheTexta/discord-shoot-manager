@@ -35,7 +35,7 @@ npm start
 
 ## Architecture and design
 
-The CommonJS Node.js runtime uses discord.js, SQLite persistence/migrations, and optional Resend SMTP. `src/app` wires the runtime; `src/shoots` and `src/membership` own independent capabilities; `src/infrastructure` owns storage, mail, and health reporting; `src/shared` holds authorization, validation, and wording contracts. This is not a hosted multi-guild service.
+The CommonJS Node.js runtime uses discord.js, SQLite persistence/migrations, and optional Resend SMTP. SQLite uses Node's bundled `node:sqlite` in a dedicated worker, not a native npm addon; SQL and busy waits do not block Discord I/O. Node 22 still labels this API experimental; see [driver verification and compatibility](docs/development/testing.md#sqlite-driver-checks). `src/app` wires the runtime; `src/shoots` and `src/membership` own independent capabilities; `src/infrastructure` owns storage, mail, and health reporting; `src/shared` holds authorization, validation, and wording contracts. This is not a hosted multi-guild service.
 
 Management authority is separate from production visibility and ordinary shoot eligibility. UI text supports validated partial JSON overrides without a source fork. Legacy `TVM_*` configuration aliases remain supported; conflicting aliases are rejected.
 
