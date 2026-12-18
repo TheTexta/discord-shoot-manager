@@ -1,6 +1,12 @@
 # TVM deployment profile
 
-Status: SQLite worker release `b6f7c11` deployed and verified on 2026-12-10. The [2026-11-02 rollout](../plans/project-rename.md#completed-rollout-evidence) and the human-channel policies below remain historical records.
+Status: crew display on `main` at `19486db` deployed and verified on 2026-12-10. The [2026-11-02 rollout](../plans/project-rename.md#completed-rollout-evidence) and the human-channel policies below remain historical records.
+
+## Pinned crew display rollout
+
+Coolify deployed [`19486db`](https://github.com/TheTexta/discord-shoot-manager/commit/19486dbff0079955fe975a1b36ef90231535647a) at 23:45 UTC (`njy3dlt3ppc8uwtaqx4swkrn`) after [CI passed](https://github.com/TheTexta/discord-shoot-manager/actions/runs/48663159460). All 16 open or closed shoot briefs remained pinned at their saved message IDs. Each had separate **Direct invitations** and **Joined by reaction** fields: 13 had reaction-joined crew and three showed the empty state. Verification used read-only Discord requests.
+
+The single replica passed all 19 setup checks and completed membership and shoot reconciliation. Stored participants, roster, claims, schema and Discord references matched the private server-only pre-release SQLite backup. The previous compatible runtime is `b6f7c11`.
 
 ## SQLite driver rollout
 
