@@ -37,11 +37,19 @@ class ShootService {
         this.config = config
         this.settings = config.shoots
         this.alertAdmins = alertAdmins
+        this.now = now
         this.failures = new ShootFailureReporter({ alertAdmins, logger, now })
         this.locks = new Map()
         this.running = false
         this.stopped = false
-        this.resources = new ShootResources(this)
+        this.resources = new ShootResources({
+            client,
+            store,
+            settings: this.settings,
+            operation: (name, work) => this.operation(name, work),
+            updateContext: (context) => this.failures.update(context),
+            now
+        })
         this.forms = new Map()
         this.reactionJobs = new Map()
         this.lastSuccessAt = null
@@ -141,16 +149,17 @@ class ShootService {
         }
     }
 
-    async eligible(guild, userId, members = this.membersForPass(guild)) {
+    async eligible(guild, userId, members = this.membersForPass(guild), { invited = false } = {}) {
         const member = await members(userId)
         return Boolean(
             member &&
             !member.user.bot &&
             (isBotAdmin(member, null) ||
-                (
-                    this.config.shootEligibleRoleIds ||
-                    [this.config.adminRoleId, this.config.memberRoleId, this.config.execRoleId].filter(Boolean)
-                ).some((roleId) => member.roles.cache.has(roleId)))
+                [
+                    ...(this.config.shootEligibleRoleIds ||
+                        [this.config.adminRoleId, this.config.memberRoleId, this.config.execRoleId].filter(Boolean)),
+                    ...(invited ? this.config.shootInviteOnlyRoleIds || [] : [])
+                ].some((roleId) => member.roles.cache.has(roleId)))
         )
     }
 
@@ -219,7 +228,7 @@ class ShootService {
     }
 
     async prepareForm(interaction, shoot, edit = false) {
-        const now = Date.now()
+        const now = this.now()
         for (const [token, value] of this.forms) if (value.expiresAt <= now) this.forms.delete(token)
         const token = crypto.randomUUID()
         this.forms.set(token, {
@@ -248,7 +257,7 @@ class ShootService {
         const value = this.forms.get(token)
         if (
             !value ||
-            value.expiresAt <= Date.now() ||
+            value.expiresAt <= this.now() ||
             value.userId !== interaction.user.id ||
             value.channelId !== interaction.channelId
         )
@@ -302,7 +311,7 @@ class ShootService {
             if (action === 'add') {
                 if (current.status !== 'open') throw new ShootInputError(uiText('shoot.addOpenOnly'))
                 const user = interaction.options.getUser('user', true)
-                if (!(await this.eligible(interaction.guild, user.id, members)))
+                if (!(await this.eligible(interaction.guild, user.id, members, { invited: true })))
                     throw new ShootInputError(uiText('shoot.ineligible', { userId: user.id }))
                 const participants = await this.participantIds(current, interaction.guild, members)
                 if (!participants.includes(user.id) && participants.length >= 98)
@@ -356,7 +365,7 @@ class ShootService {
                 await this.operation('save_shoot_status', () =>
                     this.store.updateShoot(shoot.id, {
                         status: action === 'close' ? 'closing' : 'reopening',
-                        closed_at: action === 'close' ? (current.closed_at ?? Date.now()) : null
+                        closed_at: action === 'close' ? (current.closed_at ?? this.now()) : null
                     })
                 )
                 this.failures.update({ persisted: true })
@@ -376,11 +385,11 @@ class ShootService {
     async submitModal(interaction) {
         await this.operation('defer_reply', () => interaction.deferReply({ flags: MessageFlags.Ephemeral }))
         const [, , action, id, revision] = interaction.customId.split(':')
-        const details = parseDetails(interaction.fields, this.config.shootTimezone)
         await this.withLock(id, async () => {
             const members = this.membersForPass(interaction.guild)
             const shoot = await this.store.getShoot(id, interaction.guildId)
             if (!shoot) throw new ShootInputError(uiText('shoot.expired'))
+            const details = parseDetails(interaction.fields, this.config.shootTimezone, shoot)
             this.failures.update({
                 shootId: id,
                 name: shoot.name,
@@ -391,12 +400,12 @@ class ShootService {
                 if (
                     shoot.status !== 'draft' ||
                     shoot.organizer_id !== interaction.user.id ||
-                    Date.now() - shoot.created_at >= 30 * 60000
+                    this.now() - shoot.created_at >= 30 * 60000
                 ) {
                     throw new ShootInputError(uiText('shoot.expired'))
                 }
                 for (const row of await this.store.shootParticipants(id)) {
-                    if (!(await this.eligible(interaction.guild, row.user_id, members))) {
+                    if (!(await this.eligible(interaction.guild, row.user_id, members, { invited: true }))) {
                         throw new ShootInputError(uiText('shoot.ineligible', { userId: row.user_id }))
                     }
                 }
@@ -436,15 +445,12 @@ class ShootService {
         return this.resources.recoverMessage(...args)
     }
 
-    ensureMessage(...args) {
-        return this.resources.ensureMessage(...args)
-    }
-
     async participantIds(shoot, guild, members = this.membersForPass(guild)) {
         const ids = [shoot.organizer_id]
         for (const row of await this.store.shootParticipants(shoot.id)) {
             if (row.user_id === shoot.organizer_id || (!row.invited && !row.reacted)) continue
-            if (await this.eligible(guild, row.user_id, members)) ids.push(row.user_id)
+            if (await this.eligible(guild, row.user_id, members, { invited: Boolean(row.invited) }))
+                ids.push(row.user_id)
         }
         if (ids.length > 98) throw new ShootInputError(uiText('shoot.full'), 'TVM_SHOOT_FULL')
         return ids
@@ -498,29 +504,25 @@ class ShootService {
                 })
             )
         }
-        await this.ensureMessage(channel, shoot, 'brief', 'brief_id', closed, false, members)
+        await this.resources.ensureBrief(channel, shoot, { closed, members })
         const announcementChannel = await this.operation('fetch_announcement_channel', () =>
             guild.channels.fetch(this.settings.announcementChannelId)
         )
-        const announcement = await this.ensureMessage(
-            announcementChannel,
-            shoot,
-            'invitation',
-            'announcement_id',
+        const announcement = await this.resources.ensureInvitation(announcementChannel, shoot, {
             closed,
-            republishAnnouncement
-        )
+            republish: republishAnnouncement
+        })
         const beforeAnnouncement = shoot
         shoot = await this.store.getShoot(id, guild.id)
         if (beforeAnnouncement.announcement_deleted_at !== shoot.announcement_deleted_at) {
-            await this.ensureMessage(channel, shoot, 'brief', 'brief_id', closed, false, members)
+            await this.resources.ensureBrief(channel, shoot, { closed, members })
         }
         if (announcement && shoot.join_started_at == null) {
             // Use the actual publication time even when recovering a lost send response.
             await this.store.updateShoot(id, { join_started_at: announcement.createdTimestamp ?? shoot.created_at })
             shoot = await this.store.getShoot(id, guild.id)
-            await this.ensureMessage(channel, shoot, 'brief', 'brief_id', closed, false, members)
-            await this.ensureMessage(announcementChannel, shoot, 'invitation', 'announcement_id', closed)
+            await this.resources.ensureBrief(channel, shoot, { closed, members })
+            await this.resources.ensureInvitation(announcementChannel, shoot, { closed })
         }
         if (announcement && !closed && !announcement.reactions.cache.get(EMOJI)?.me)
             await this.operation('add_join_reaction', () => announcement.react(EMOJI))
@@ -565,7 +567,7 @@ class ShootService {
         const message = await this.fetchMessage(channel, shoot.announcement_id, 'fetch_invitation')
         // Deleting an invitation preserves membership. Routine sync does not republish it.
         if (!message) {
-            await this.store.updateShoot(shoot.id, { announcement_deleted_at: Date.now() })
+            await this.store.updateShoot(shoot.id, { announcement_deleted_at: this.now() })
             return
         }
         const users = await this.reactionUsers(message)
@@ -578,7 +580,7 @@ class ShootService {
                 if (!row.invited && row.user_id !== shoot.organizer_id) admitted.delete(row.user_id)
             }
         }
-        const accepts = joiningAllowed(shoot)
+        const accepts = joiningAllowed(shoot, this.now())
         let cleanupFailed = false
         for (const [userId, user] of users) {
             const row = rowsById.get(userId)
@@ -590,7 +592,7 @@ class ShootService {
             ) {
                 if (row?.reacted) {
                     await this.store.setShootReaction(shoot.id, userId, false, shoot.announcement_id)
-                    if (userId !== shoot.organizer_id) admitted.delete(userId)
+                    if (!row.invited && userId !== shoot.organizer_id) admitted.delete(userId)
                 }
                 // Reaction cleanup is cosmetic. A failure here must not prevent
                 // permission synchronization from revoking an ineligible member.
@@ -739,7 +741,12 @@ class ShootService {
                     this.store.allShoots(this.config.guildId)
                 )) {
                     if (this.stopped) break
-                    if (!ACTIVE_STATUSES.includes(shoot.status) && shoot.closed_at == null) continue
+                    if (
+                        !ACTIVE_STATUSES.includes(shoot.status) &&
+                        shoot.status !== 'missing' &&
+                        shoot.closed_at == null
+                    )
+                        continue
                     try {
                         await this.withLock(shoot.id, () =>
                             this.reconcileShoot(shoot, {
@@ -752,7 +759,7 @@ class ShootService {
                         await this.report(shoot.id, error)
                     }
                 }
-                if (!this.stopped && !failed) this.lastSuccessAt = Date.now()
+                if (!this.stopped && !failed) this.lastSuccessAt = this.now()
                 await this.failures.recovered({ shootId: 'reconcile', workflow: 'reconcile' })
             } while (this.reconcileRequested && !this.stopped)
         } finally {
