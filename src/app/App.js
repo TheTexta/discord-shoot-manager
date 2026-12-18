@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use strict'
 
-const {
-    REST,
-    Routes,
-    PermissionFlagsBits,
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle,
-    MessageFlags
-} = require('discord.js')
+const { REST, Routes, PermissionFlagsBits, MessageFlags } = require('discord.js')
 const { assertPrivateAlertChannel } = require('../shared/channelPermissions')
 const { HealthReporter } = require('../infrastructure/HealthReporter')
 const { createAdminAlerter } = require('../infrastructure/AdminAlerts')
 const { uiText, validateUiText } = require('../shared/uiText')
-const { canManageBot } = require('../shared/permissions')
-const { AdminOperationError, withAdminOperation } = require('../shared/AdminOperation')
+const { AdminOperationError } = require('../shared/AdminOperation')
 const UnverifiedRoleManager = require('../membership/UnverifiedRoleManager')
 const { ShootService } = require('../shoots/ShootService')
 const { buildCommands } = require('./commands')
@@ -23,7 +14,7 @@ const { createMembershipService } = require('../membership/MembershipService')
 const { createVerificationService } = require('../membership/VerificationService')
 const { createRosterCommands, previewButtons } = require('../membership/RosterCommands')
 const { roleKinds, configuredRoleIds } = require('../membership/roles')
-const { normalizeEmail, validEmail } = require('../shared/validation')
+const { createMembershipInteractionHandler } = require('../membership/MembershipInteractions')
 const { modal: shootModal } = require('../shoots/forms')
 const { emailModal, codeModal, codeRow } = require('../membership/verificationUi')
 
@@ -127,7 +118,11 @@ function createApp({
     const roleIds = membershipEnabled ? configuredRoleIds(config) : {}
     if (membershipEnabled)
         unverifiedRoles ||= new UnverifiedRoleManager(config.guildId, config.unverifiedRoleId, [
-            ...new Set([...Object.values(roleIds), ...(config.shootEligibleRoleIds || [])])
+            ...new Set([
+                ...Object.values(roleIds),
+                ...(config.shootEligibleRoleIds || []),
+                ...(config.shootInviteOnlyRoleIds || [])
+            ])
         ])
     let unverifiedReady = false
     const membership = membershipEnabled
@@ -189,6 +184,18 @@ function createApp({
           })
         : {}
 
+    const handleMembershipInteraction = createMembershipInteractionHandler({
+        config,
+        mail,
+        roleNames,
+        sendVerification,
+        checkCode,
+        uploadRoster,
+        handleRoster,
+        handleUploadButton,
+        privateReply
+    })
+
     listen(
         'clientReady',
         async () => {
@@ -202,7 +209,8 @@ function createApp({
                 const neededRoles = [
                     ...new Set([
                         ...(membershipEnabled ? roleKinds.map((kind) => roleIds[kind]) : [config.adminRoleId]),
-                        ...(config.shoots ? config.shootEligibleRoleIds || [] : [])
+                        ...(config.shoots ? config.shootEligibleRoleIds || [] : []),
+                        ...(config.shoots ? config.shootInviteOnlyRoleIds || [] : [])
                     ])
                 ]
                 const roles = await Promise.all(neededRoles.map((id) => guild.roles.fetch(id)))
@@ -263,6 +271,9 @@ function createApp({
                     }
                     if (config.shootEligibleRoleIds?.includes(unverifiedRole.id)) {
                         throw new Error('SHOOT_ELIGIBLE_ROLE_IDS must not include Unverified')
+                    }
+                    if (config.shootInviteOnlyRoleIds?.includes(unverifiedRole.id)) {
+                        throw new Error('SHOOT_INVITE_ONLY_ROLE_IDS must not include Unverified')
                     }
                     unverifiedReady = true
                     const result = await reconcile(guild)
@@ -327,6 +338,7 @@ function createApp({
     const accessRoles = new Set(
         [
             ...(config.shootEligibleRoleIds || [config.memberRoleId, config.execRoleId]),
+            ...(config.shootInviteOnlyRoleIds || []),
             config.adminRoleId,
             config.productionAccessRoleId
         ].filter(Boolean)
@@ -371,76 +383,8 @@ function createApp({
                 await interaction.reply({ content: uiText('verification.starting'), flags: MessageFlags.Ephemeral })
                 return
             }
-            const membershipInteraction =
-                (interaction.isChatInputCommand() &&
-                    ['verify', 'upload', 'roster', 'postverify', 'testmail'].includes(interaction.commandName)) ||
-                ['tvm:verify', 'tvm:open-code', 'tvm:email', 'tvm:code'].includes(interaction.customId) ||
-                interaction.customId?.startsWith('tvm:roster:')
-            if (!membershipEnabled && membershipInteraction) {
-                await interaction.reply({ content: uiText('verification.disabled'), flags: MessageFlags.Ephemeral })
-                return
-            }
+            if (await handleMembershipInteraction(interaction)) return
             if (await shoots.handleInteraction(interaction)) return
-            if (interaction.isButton()) {
-                if (await handleUploadButton?.(interaction)) return
-                if (interaction.customId === 'tvm:verify') return await interaction.showModal(emailModal())
-                if (interaction.customId === 'tvm:open-code') return await interaction.showModal(codeModal())
-                return
-            }
-            if (interaction.isModalSubmit()) {
-                if (interaction.customId === 'tvm:email') return await sendVerification(interaction)
-                if (interaction.customId === 'tvm:code') return await checkCode(interaction)
-                return
-            }
-            if (!interaction.isChatInputCommand()) return
-            if (interaction.commandName === 'verify') return await interaction.showModal(emailModal())
-            if (!canManageBot(interaction, config.adminRoleId)) {
-                await interaction.reply({ content: uiText('admin.permissionRequired'), flags: MessageFlags.Ephemeral })
-                return
-            }
-            if (interaction.commandName === 'upload') return await uploadRoster(interaction)
-            if (interaction.commandName === 'roster') return await handleRoster(interaction)
-            if (interaction.commandName === 'postverify') {
-                return await withAdminOperation(async (operation) => {
-                    await interaction.reply({ content: uiText('verification.posting'), flags: MessageFlags.Ephemeral })
-                    await interaction.channel.send({
-                        content: uiText('verification.post', {
-                            memberRole: roleNames.member,
-                            execRole: roleNames.exec,
-                            adminRole: roleNames.admin
-                        }),
-                        components: [
-                            new ActionRowBuilder().addComponents(
-                                new ButtonBuilder()
-                                    .setCustomId('tvm:verify')
-                                    .setLabel(uiText('buttons.verify'))
-                                    .setStyle(ButtonStyle.Success)
-                            )
-                        ]
-                    })
-                    operation.completed()
-                    await operation.confirm(uiText('admin.verificationPosted'), (content) =>
-                        privateReply(interaction, content)
-                    )
-                })
-            }
-            if (interaction.commandName === 'testmail') {
-                return await withAdminOperation(async (operation) => {
-                    await interaction.deferReply({ flags: MessageFlags.Ephemeral })
-                    const email = normalizeEmail(interaction.options.getString('email'))
-                    if (!validEmail(email)) throw new Error(uiText('errors.invalidDestination'))
-                    await mail.sendMail({
-                        fromName: uiText('email.fromName'),
-                        to: email,
-                        subject: uiText('email.testSubject'),
-                        text: uiText('email.testBody')
-                    })
-                    operation.completed()
-                    await operation.confirm(uiText('admin.testmailSent'), (content) =>
-                        privateReply(interaction, content)
-                    )
-                })
-            }
         } catch (error) {
             logger.error('[TVM] Interaction failed:', error?.message || error)
             const adminOperation =

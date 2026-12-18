@@ -1,11 +1,9 @@
 FROM node:22-bookworm AS dependencies
 
 WORKDIR /usr/app
-RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev \
-    && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
-# Compile against bookworm's SQLite/glibc rather than incompatible upstream prebuilds.
-RUN npm ci --omit=dev --build-from-source=sqlite3 --sqlite=/usr
+# SQLite is bundled with Node; no native addon, source build, or header download.
+RUN npm ci --omit=dev
 
 FROM node:22-bookworm-slim AS runtime
 
@@ -14,7 +12,7 @@ LABEL org.opencontainers.image.source="https://github.com/TheTexta/discord-shoot
 
 ENV NODE_ENV=production
 WORKDIR /usr/app
-RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 libsqlite3-0 \
+RUN apt-get update && apt-get install -y --no-install-recommends sqlite3 \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p config && chown node:node config
 COPY --from=dependencies /usr/app/node_modules ./node_modules
