@@ -2,6 +2,10 @@
 
 One SQLite connection and serialized transaction queue are owned by `Store`/`SqliteDatabase`. Membership and shoots have focused repositories; optional membership is constructed only when enabled. The shared numbered migration history and schema remain unchanged by generalisation. Never edit applied migrations or rename `tvm_schema_migrations` for branding.
 
+The connection lives in a dedicated worker using Node's bundled `node:sqlite`; synchronous database calls and busy waits never run on the Discord event loop. The existing promise interface and FIFO repository lock remain: initialization completes before accepted operations, `BEGIN IMMEDIATE`/commit/rollback cannot interleave with another locked operation, and failures do not poison the queue. Shutdown rejects new locked work, drains accepted work, closes the connection, and waits for worker exit. Unexpected worker failure rejects pending/future SQL; no automatic restart or write replay occurs.
+
+The SQLite file format, schema/migration history, WAL mode, five-second busy timeout, `synchronous=FULL`, and private database/WAL permissions are retained. Foreign-key enforcement remains off and double-quoted literals remain enabled to match the previous connection, not Node's different defaults. Rows remain ordinary objects, absent `get` results are `undefined`, BLOBs remain Buffers, INTEGERs remain Numbers, and writes return `{ changes }`. SQLite errors retain primary `SQLITE_*` codes and numeric `errno`. Neither the worker nor SQLite locking makes concurrent bot replicas safe.
+
 ## Membership invariants
 
 Roster replacement is a version-guarded transaction that replaces eligibility/tiers, clears pending codes, and records aggregate audit differences. Previews are process-local and never commit on preparation. Identity links survive omission; explicit transfer/release changes account linkage. Only persisted bot-owned role flags permit revocation; pre-existing roles stay protected. Intent is saved before ambiguous Discord writes so retries remain recoverable.
@@ -20,7 +24,7 @@ Reaction changes debounce for 250 ms with a trailing pass when dirty. Reconcilia
 
 The existing participant `invited` flag distinguishes direct admission from reactions. Invite-only roles qualify only with that flag; rejection/cleanup of their reactions must not discard an occupied invitation seat. No new participant table or roster tier is needed.
 
-Missing pinned briefs are recreated. Routine sync does not recreate deleted invitations; edit/reopen/startup may republish without pinging or resetting the original join deadline. Closed invitations are deleted 24 hours after close and stay deleted through edits/startup until reopening. Interrupted deletion/publication intent persists. Deleted shoot channels are marked missing and alerted, never automatically recreated.
+Missing pinned briefs are recreated. Routine sync does not recreate deleted invitations; edit/reopen/startup may republish without pinging or resetting the original join deadline. Closed invitations are deleted 24 hours after close and stay deleted through edits/startup until reopening. Interrupted deletion/publication intent persists. Deleted shoot channels are marked missing and alerted, never automatically recreated. Missing records continue invitation reconciliation: surviving posts become unavailable with joining disabled, including existing missing records on startup. An ambiguously published invitation can be recovered and updated, but no invitation is sent for a missing workspace. Failed edits retry; existing close deadlines, crew, and shoot details remain intact. Updating the post does not imply channel recovery.
 
 ## Operational state
 

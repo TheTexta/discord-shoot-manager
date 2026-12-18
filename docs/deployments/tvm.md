@@ -1,6 +1,20 @@
 # TVM deployment profile
 
-Status: runtime release `1747d1d` deployed and bot-setup verified on 2026-11-19 UTC (2026-11-18 Toronto); see the [feature rollout evidence](#shoot-invitations-and-free-text-rollout). The earlier rename release is recorded [separately](../plans/project-rename.md#completed-rollout-evidence). The human-channel policies below remain a compatibility record, not a comprehensive fresh audit of every account/child channel.
+Status: crew display on `main` at `19486db` deployed and verified on 2026-12-10. The [2026-11-02 rollout](../plans/project-rename.md#completed-rollout-evidence) and the human-channel policies below remain historical records.
+
+## Pinned crew display rollout
+
+Coolify deployed [`19486db`](https://github.com/TheTexta/discord-shoot-manager/commit/19486dbff0079955fe975a1b36ef90231535647a) at 23:45 UTC (`njy3dlt3ppc8uwtaqx4swkrn`) after [CI passed](https://github.com/TheTexta/discord-shoot-manager/actions/runs/48663159460). All 16 open or closed shoot briefs remained pinned at their saved message IDs. Each had separate **Direct invitations** and **Joined by reaction** fields: 13 had reaction-joined crew and three showed the empty state. Verification used read-only Discord requests.
+
+The single replica passed all 19 setup checks and completed membership and shoot reconciliation. Stored participants, roster, claims, schema and Discord references matched the private server-only pre-release SQLite backup. The previous compatible runtime is `b6f7c11`.
+
+## SQLite driver rollout
+
+TVM deployed `b6f7c112c0bfd89b09bd5162215df77d2ccc7032`, the driver patch from [PR #19](https://github.com/TheTexta/discord-shoot-manager/pull/19) applied directly to the previous live `f4f1d91`. The intervening crew-display feature and setup-node PR were excluded. [Release CI](https://github.com/TheTexta/discord-shoot-manager/actions/runs/48661489521), the production-host image smoke test with networking disabled, and a synthetic round trip with the exact old runtime passed.
+
+- **Recovery:** SQLite's backup API captured the live database and WAL. After the old process stopped, the logical checksum of every table and the schema matched the backup; integrity and foreign-key checks passed. The owner chose server-only retention in the existing private `config/backups/` directory (UID/GID 1000, mode `0600`). There is no off-host copy from this rollout. Rollback runtime: `f4f1d91`, following the [same-schema rollback procedure](../operations/deployment.md#sqlite-driver-replacement).
+- **Runtime:** Coolify deployment `linvoi1g7bciigjq0i6dp8hp` finished at 22:27 UTC. One healthy replica, zero restarts; Node 22.24.0 with bundled SQLite 3.54.1. The database remains at schema version 8 in WAL mode with its original ownership and permissions. Migration history, roster, claims, shoot participants and Discord references matched the backup.
+- **Discord:** all 19 read-only setup checks passed. The new process connected, completed membership and shoot reconciliation, and registered `/source`. No bot messages appeared in the private alert channel during the verification window. No live invitations or member-role changes were exercised as acceptance tests.
 
 ## Identity and configuration
 
@@ -11,6 +25,10 @@ Status: runtime release `1747d1d` deployed and bot-setup verified on 2026-11-19 
 - SQLite location/Compose service/volume stay unchanged. Run one replica, no public HTTP route, with persistent config and private alerts.
 
 Discord application name, bot username, and server nickname are separate settings. A server nickname can override the username. Earlier operations documentation recorded no TVM nickname; verify live settings before any future change. An account rename can use Discord's [modify-current-user interface](https://docs.discord.com/developers/resources/user#modify-current-user), but no such request is necessary or performed by generalisation. Keep the token private.
+
+## Shared email credential
+
+On 2026-11-19 UTC, the owner approved coordinated Resend credential replacement for this bot and the new TVM Shelf deployment. The bot was restarted and its healthy running environment privately checked against the replacement; the owner confirmed receiving both sender test messages. Bot identity, sender, SQLite data, roster and Discord permissions were unchanged. This rollout did not revoke or verify revocation of the old provider key; confirm revocation or revoke it if still present. Future rotation must update and test the bot and Shelf before revoking their shared credential; sharing the email provider does not grant Shelf or bot users administrative access to the other application. Keep credential values out of documentation and tool output.
 
 ## Membership and human visibility
 
