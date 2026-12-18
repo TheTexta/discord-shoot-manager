@@ -31,6 +31,9 @@ async function main() {
     }))
     try {
         await store.ready
+        const integrity = spawnSync('sqlite3', [filename, 'PRAGMA integrity_check;'], { encoding: 'utf8' })
+        assert.equal(integrity.status, 0, integrity.stderr)
+        assert.equal(integrity.stdout.trim(), 'ok', 'The backup/inspection CLI must read the bundled SQLite database')
         await store.replaceRoster('100000000000000001', [{ email: 'smoke@example.org', role: 'gm' }], 'smoke-test')
         assert.equal((await store.status('100000000000000001')).count, 1)
         assert.equal(fs.statSync(filename).mode & 0o777, 0o600)
@@ -68,7 +71,7 @@ async function main() {
             'Create a shoot'
         )
         console.log(
-            'Container smoke check passed: non-root runtime, native SQLite, migrations, both capability health/storage modes, generic copy, and writable data directory'
+            'Container smoke check passed: non-root runtime, worker/bundled SQLite, backup CLI compatibility, migrations, both capability health/storage modes, generic copy, and writable data directory'
         )
     } finally {
         state = 'stopping'

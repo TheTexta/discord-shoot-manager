@@ -16,6 +16,16 @@ Before an upgrade, take a SQLite backup and confirm the test and container check
 
 After deployment, run `npm run discord:check`, inspect the startup log and private alert channel, and confirm `/source` points to the deployed public repository. In a controlled test server, verify enabled capabilities: roster-based access/release/transfer when enabled, and reaction joining/private visibility/read-only archival when shoots are enabled. Avoid manipulating production members to perform smoke tests.
 
+## SQLite driver replacement
+
+The replacement uses Node's bundled SQLite in a worker and removes the npm `sqlite3`/tar installation chain. TVM completed its [production rollout](../deployments/tvm.md#sqlite-driver-rollout) on 2026-12-10. Other installations need their own release and backup. Node 22's SQLite API is still experimental. There is no new schema migration or data conversion; the SQLite file/WAL format, paths, recovery markers and existing migration records remain unchanged.
+
+Before a separately approved rollout, review the exact release diff against the actually deployed commit, not just current main. Do not include unrelated unreleased features or the setup-node Dependabot PR implicitly. Require clean install/checks/audits, the container smoke check, and the synthetic previous-driver round trip described in [development checks](../development/testing.md#sqlite-driver-checks). Record the candidate commit/image, Node/SQLite versions, current schema version, private verified backup, and previous known-good runtime.
+
+For an approved cutover, stop the old process completely, preserve a consistent backup including committed WAL state, retain UID/GID 1000 and mode `0600`, and start exactly one replacement. Use the existing startup, health and controlled-test-server acceptance checks.
+
+Synthetic tests demonstrate that the previous `sqlite3@6.0.1` runtime can read replacement writes at the same schema version. For an approved rollback, stop the replacement first and preserve its latest consistent database/backup; verify the chosen old runtime and schema before reopening it. Do not overwrite newer accepted data with a stale backup merely to change drivers. Earlier schema versions still require their matching snapshot as described in [backup/restore](backup-and-restore.md).
+
 ## Discord bot name and admin visibility
 
 Project branding does not control the Discord application/account/nickname. TVM remains **TVM Bot**; no account update or re-invite is required. See [the TVM profile](../deployments/tvm.md) for server-specific human access and [permissions](../reference/permissions.md) for reusable policy.
@@ -46,9 +56,9 @@ Rotate a compromised Discord token through the Developer Portal, replace the dep
 
 ## Troubleshooting and rollback
 
-See [troubleshooting](troubleshooting.md) and [recovery guarantees](../architecture/persistence-and-recovery.md). No schema migration is added by the membership-optional/configuration change. Keep existing database paths, volume names, migration metadata, and Discord recovery identifiers.
+See [troubleshooting](troubleshooting.md) and [recovery guarantees](../architecture/persistence-and-recovery.md). The free-text schedule release adds migration 8; back up before startup applies it. Keep existing database paths, volume names, migration metadata, and Discord recovery identifiers.
 
-For rollback, stop the new bot and deploy the previous known-good commit against a compatible database. If a future migration is incompatible, restore the matching pre-upgrade snapshot rather than downgrading the schema in place. Never run the old and new bot concurrently.
+For rollback, stop the new bot and deploy the previous known-good commit against a compatible database. Pre-version-8 runtimes reject the version 8 database: restoring their matching pre-upgrade snapshot is required, not an in-place schema downgrade. Preserve any post-upgrade data for recovery before restoring. Never run the old and new bot concurrently.
 
 The GitHub repository is `TheTexta/discord-shoot-manager`. Its original `TheTexta/tvm-discord-bot` name redirects. Coolify's existing application UUID, service identity, and data volume are retained; its source URL uses the new repository name. See the [rename record](../plans/project-rename.md). Discord remains **TVM Bot**.
 
