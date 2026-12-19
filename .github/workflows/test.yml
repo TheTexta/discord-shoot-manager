@@ -38,6 +38,9 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
             - run: docker build -t discord-shoot-manager:test .
+            - name: Verify the bot image opts out of Traefik
+              run: |
+                  test "$(docker image inspect --format '{{ index .Config.Labels "traefik.enable" }}' discord-shoot-manager:test)" = false
             - run: docker run --rm discord-shoot-manager:test node scripts/check-container.js
 
     sqlite-compatibility:

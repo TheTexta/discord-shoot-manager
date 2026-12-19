@@ -12,6 +12,14 @@ docker compose --env-file .env.local up --build -d
 
 In Coolify, enable **consistent container names** and set the stop grace period to **30 seconds** so deployments stop the previous bot before starting its replacement. Keep one application and one replica.
 
+Leave **Domains** empty, including any generated `sslip.io` address. Coolify can override the image's `traefik.enable=false` label when a domain is assigned. The bot connects outbound to Discord and has no HTTP listener. If Traefik reports `port is missing`, clear the domain, save, and redeploy to replace the container labels. Keep the Dockerfile heartbeat check enabled.
+
+On the Docker host, verify the running container after deployment (replace `BOT_CONTAINER` with its name). Expect `false` and `healthy`:
+
+```sh
+docker inspect --format '{{ index .Config.Labels "traefik.enable" }} {{ .State.Health.Status }}' BOT_CONTAINER
+```
+
 Before an upgrade, take a SQLite backup and confirm the test and container checks pass. Stop the old bot before starting its replacement: process-local locks cannot coordinate overlapping replicas. Shutdown drains accepted work with a 25-second deadline; allow at least 30 seconds before killing the container.
 
 After deployment, run `npm run discord:check`, inspect the startup log and private alert channel, and confirm `/source` points to the deployed public repository. In a controlled test server, verify enabled capabilities: roster-based access/release/transfer when enabled, and reaction joining/private visibility/read-only archival when shoots are enabled. Avoid manipulating production members to perform smoke tests.
