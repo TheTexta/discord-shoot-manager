@@ -10,7 +10,7 @@ const { DatabaseSync } = require('node:sqlite')
 const Store = require('../src/infrastructure/Store')
 const { uiText } = require('../src/shared/uiText')
 
-test('requires a roster email, persists codes, and binds one Discord account', async () => {
+test('pending verification survives a database reopen and each roster email links to only one account', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tvm-store-'))
     const filename = path.join(dir, 'tvm.db')
     const guild = '123456789012345678'

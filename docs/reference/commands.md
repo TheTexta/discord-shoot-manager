@@ -1,6 +1,6 @@
 # Command reference
 
-Commands register only in the configured guild after startup finishes. `/source` remains available during startup. Management authorization is rechecked on every interaction, button, and form submission; Discord command visibility is not an authorization guarantee.
+The bot registers commands only in the configured server at the end of startup. It can answer an existing `/source` during startup. Management requires the configured bot-admin role or Discord Administrator permission. The bot rechecks on each command, button press, and form submission, regardless of command visibility.
 
 ## Always available
 
@@ -10,33 +10,35 @@ Commands register only in the configured guild after startup finishes. `/source`
 
 ## Shoots enabled
 
-All these commands require the configured bot-admin role or Discord Administrator permission and an accessible server text channel. See [shoot workflows](../guides/shoots.md).
+All shoot commands require management access and an accessible server text channel. See [shoot workflows](../guides/shoots.md).
 
-| Command         | Options / purpose                                                        |
-| --------------- | ------------------------------------------------------------------------ |
-| `/shoot setup`  | Optional `members`: mention up to 70 members; prepare a private form.    |
-| `/shoot edit`   | Edit current shoot details/joining window.                               |
-| `/shoot crew`   | Private list of invited/reaction-joined participants.                    |
-| `/shoot add`    | Required `user`; add an eligible or invite-only member to an open shoot. |
-| `/shoot remove` | Required `user`; remove from open/archive; organiser protected.          |
-| `/shoot close`  | Read-only archive for ordinary participants.                             |
-| `/shoot reopen` | Restore an active chat without resetting its joining clock.              |
+| Command         | Options and purpose                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `/shoot setup`  | Prepare a private form. Optional `members` accepts up to 70 member mentions.                |
+| `/shoot edit`   | Edit shoot details or the joining window.                                                   |
+| `/shoot crew`   | Privately list direct invitees and members who joined by reaction.                          |
+| `/shoot add`    | Add an eligible or invite-only `user` (required) to an open shoot.                          |
+| `/shoot remove` | Remove a `user` (required) from an open or archived shoot. The organiser cannot be removed. |
+| `/shoot close`  | Archive the shoot as read-only for ordinary participants.                                   |
+| `/shoot reopen` | Reopen the chat without resetting the joining window.                                       |
 
-Setup/edit accept literal, optional date and time text (200 characters each), without format validation or timezone conversion. Both blank means Unscheduled. Direct invitations can include configured invite-only roles; those roles alone cannot join through reactions. Existing timestamp schedules stay unchanged unless their schedule fields change.
+Setup and edit accept optional date and time text, up to 200 characters each, without format validation or timezone conversion. Leave both fields blank for **Unscheduled**. Editing other details preserves a legacy timestamp schedule.
+
+Admins can invite members with a configured invite-only role. That role alone does not allow them to join by reaction.
 
 ## Membership enabled
 
-| Command             | Access     | Options / purpose                                                |
-| ------------------- | ---------- | ---------------------------------------------------------------- |
-| `/verify`           | Everyone   | Private email/code verification.                                 |
-| `/upload`           | Management | Required `csv` attachment; preview complete-roster replacement.  |
-| `/postverify`       | Management | Publish a verification button.                                   |
-| `/testmail`         | Management | Required `email`; send to a controlled inbox.                    |
-| `/roster status`    | Management | Snapshot mode/version, sync progress, health.                    |
-| `/roster audit`     | Management | Recent aggregate changes.                                        |
-| `/roster reconcile` | Management | Retry role synchronization.                                      |
-| `/roster repair`    | Management | Required `email`; repair linked account roles.                   |
-| `/roster release`   | Management | Required `email`; unlink account, preserving roster eligibility. |
-| `/roster transfer`  | Management | Required `email` and `user`; transfer account link.              |
+| Command             | Access     | Options and purpose                                                 |
+| ------------------- | ---------- | ------------------------------------------------------------------- |
+| `/verify`           | Everyone   | Private verification by email and code.                             |
+| `/upload`           | Management | Preview a complete roster replacement. Requires a `csv` attachment. |
+| `/postverify`       | Management | Publish a verification button.                                      |
+| `/testmail`         | Management | Send a test email to a controlled inbox. Requires `email`.          |
+| `/roster status`    | Management | Snapshot mode and version, sync progress, and health.               |
+| `/roster audit`     | Management | Recent aggregate changes.                                           |
+| `/roster reconcile` | Management | Retry role synchronization.                                         |
+| `/roster repair`    | Management | Repair roles on the linked account. Requires `email`.               |
+| `/roster release`   | Management | Unlink the account and keep roster eligibility. Requires `email`.   |
+| `/roster transfer`  | Management | Transfer the account link. Requires `email` and `user`.             |
 
-With `MEMBERSHIP_ENABLED=false`, membership commands are not registered. Old verification buttons, code/email modals, roster confirmations, and stale membership commands receive a private disabled response without performing work. See [membership](../guides/membership.md) for saved-action/confirmation semantics.
+With `MEMBERSHIP_ENABLED=false`, the bot skips membership command registration. Old verification buttons, email and code forms, roster confirmations, and stale membership commands get a private disabled response without any membership action. See [membership](../guides/membership.md) for saved actions and confirmations.

@@ -6,7 +6,7 @@ const { joinDeadline, BOT_PERMISSIONS } = require('../src/shoots/ShootService')
 const { ChannelType, PermissionFlagsBits: P, PermissionsBitField } = require('discord.js')
 const { IDS, fields, fixture, allows } = require('./helpers/shoot')
 
-test('setup creates one private chat, pinned brief, invitation, and immutable invitations', async (t) => {
+test('setup creates one private chat, pins the brief, and keeps direct invites after reaction removal', async (t) => {
     const f = await fixture(t)
     const { shoot, submit } = await f.create()
     assert.equal(shoot.status, 'open')
@@ -257,7 +257,7 @@ test('Admin Team can use every shoot control without Administrator or a roster c
     assert.equal(f.errors.length, 0)
 })
 
-test('Admin Team can manage another organizer’s archived shoot and lose authority when the role is removed', async (t) => {
+test('removing Admin Team ends management access to an archive created by another organiser', async (t) => {
     const f = await fixture(t)
     const { shoot } = await f.create()
     const admin = f.members.get(IDS.outsider)

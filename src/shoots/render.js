@@ -70,7 +70,6 @@ function crewFields(invited, reacted, budget) {
         [uiText('shoot.crewInvited'), invited],
         [uiText('shoot.crewReaction'), reacted]
     ]
-    // Shorten names only when needed to fit both rosters beside the shoot details.
     for (let limit = 48; limit > 0; limit--) {
         const fields = groups.flatMap(([label, names]) =>
             memberFields(label, names.map((name) => name.slice(0, limit)).join(', ') || uiText('shoot.crewEmpty'))

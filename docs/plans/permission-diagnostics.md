@@ -1,16 +1,16 @@
-# Expanded permission diagnostics investigation
+# Proposal to check member access
 
-Status: proposed follow-up, not implemented or deployed. No production permissions were inspected or changed during this investigation. Mode-aware bot setup diagnostics are implemented; the expanded human-access audit below remains separate work.
+This proposal has not been implemented or deployed. The investigation did not inspect or change production permissions.
 
 ## Current coverage and gaps
 
-`scripts/check-discord.js` checks the bot token/application, member intent, role existence/hierarchy, bot access to the alert channel and shoot resources, and alert-channel privacy. `src/shared/channelPermissions.js` already models the server baseline, @everyone overwrite, aggregated role overwrites, member overwrite, and owner/Administrator bypass. Existing alert-privacy and production-access tests cover important combinations.
+[`discord:check`](../../scripts/check-discord.js) checks the bot's setup and alert channel privacy. Operators still need to check member access to ordinary channels, Broadcast, Post Credits, and individual shoot chats and archives.
 
-It does not check human access to ordinary member channels, Broadcast/Post Credits, or each shoot/archived channel. A passing result therefore cannot establish that an Admin Team member without GM can see member channels, that outsiders cannot see production chats, or that archived participants cannot post. Those policies are currently documented/manual checks. Categories alone are insufficient: independently configured children can differ.
+For example, an Admin Team member without General Member can lose access to a member channel even when the category allows access. A child channel can have its own permissions.
 
-## Recommended first increment
+## Proposed checks
 
-Add an opt-in, read-only CLI mode to `discord:check`, not an automatic permission repair or a public command. Keep existing checks as the default. Use an explicit policy manifest with channel/category IDs and intended access; do not infer policies from channel names or assume every private channel belongs to the bot. Do not add startup failures for policies whose coverage has not been approved.
+Add an optional read-only mode to `discord:check`. Keep the current defaults and startup checks. Operators would list channel and category IDs with the access they expect. Channel names and privacy settings alone cannot identify which channels the bot manages. Keep the report out of public Discord commands.
 
 Evaluate these synthetic role profiles against each selected channel's actual overwrites:
 
@@ -22,19 +22,21 @@ Evaluate these synthetic role profiles against each selected channel's actual ov
 | Admin Team + production access | View as configured       | View as configured              | View, history, post | View, history, post  | View, history, post               |
 | Production access only         | Explicit policy required | Not automatically eligible      | View, history, post | Role-based access    | Role-based posting                |
 
-Also test GM+Admin, ordinary roles with conflicting overwrites, the organizer exception, direct participant overwrites, and a participant whose membership/production role was removed. Server ownership and Discord Administrator always bypass overwrites; report this as a bypass, not evidence that ordinary access is configured correctly. Production access does not grant bot-management authority or membership eligibility.
+Include members with both GM and Admin Team, conflicting role permissions, organisers, direct participant grants, and members who lost membership or production access. Report the server owner and Discord Administrator bypass separately. Neither account can verify ordinary access. Production access alone grants no management authority or membership eligibility.
 
-For shoots, derive expected grants from the shoot policy and participant state through a read-only repository interface. Compare effective permissions and unexpected overwrites, without synchronizing or creating resources. Do not open a live `Store` merely to inspect it: its constructor runs migrations. Use an explicitly read-only connection or an operator-created backup.
+For shoots, compare the channel overwrites and effective access with the shoot policy and saved participants. Use a read-only database connection or an operator's backup. Opening a live `Store` runs migrations.
 
 ## Correctness and privacy requirements
 
-- Reuse the permission calculator, but expose effective permission bits and explanations rather than only a boolean. Require View Channel for effective reading/posting; account for Send Messages dependencies and thread-specific permissions.
-- Inspect every selected child, including independently configured children. Report coverage counts and exclusions, not an unqualified server-wide pass.
-- Distinguish a missing member/channel (404) from an inaccessible resource (403), rate limit, or network failure. Unknown/incomplete data is **indeterminate**, never a passing privacy check. The current CLI's `get()` collapses non-2xx bodies to null; expanded diagnostics need explicit status handling and bounded retries.
-- Synthetic profiles prove only those role combinations. An optional named-account audit must fetch fresh roles and apply personal overwrites; it must not claim to cover every server member. Avoid broad member enumeration by default.
-- Use bounded concurrency, respect Discord retry timing, and fetch roles/channels once per run. Never log tokens, emails, request bodies, or rosters. Keep account-specific reports private; files containing private channel/account information should be mode 0600 and outside Git.
-- No writes, role assignment, database migrations, messages, command registration, or automatic repair. A suggested repair must identify the exact differing overwrite and preserve unrelated permissions; applying it requires separate authorization.
+- Extend the [permission calculator](../../src/shared/channelPermissions.js) to explain each effective permission bit. Reading and posting require **View Channel**. Check dependencies on **Send Messages** and thread permissions.
+- Check every selected child channel. Report counts and exclusions. Synthetic profiles cover only the listed role combinations. For an optional named account check, fetch its current roles and personal overwrites. Do not list all members by default.
+- Report missing resources, denied access, rate limits, and network failures separately. Mark incomplete results **indeterminate**. Fetch roles and channels once per run. Limit concurrent requests and retries. Respect Discord's retry intervals.
+- Never log tokens, emails, request bodies, or rosters. Keep reports with private channel or account data outside Git with file mode `0600`.
+- Do not write to Discord or the database, register commands, or apply repairs. A suggested repair must identify the exact overwrite and preserve unrelated permissions. Applying it requires separate approval.
 
 ## Acceptance tests before enabling
 
-Use synthetic Discord responses, without credentials: role/member overwrite precedence; owner/Administrator bypass; Admin Team without GM; production access separate from management; archived read-only participants; departed/ineligible participants; synchronized versus independent children; permission dependencies; 403/404/429/network errors; incomplete coverage; redaction; and an adapter that rejects every non-GET request. Then run controlled test-server checks with representative human accounts before any production read-only audit.
+1. Use synthetic Discord responses and an adapter that rejects every request except GET. Use no live credentials.
+2. Check the profiles above, overwrite precedence, administrator bypass, archived and departed participants, and channels with shared or independent permissions.
+3. Simulate HTTP 403, 404, and 429 responses and network failures. Check redaction and incomplete coverage reports.
+4. Verify the results with representative accounts on a test server before any read-only production audit.

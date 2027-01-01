@@ -1,13 +1,13 @@
 # Contributing
 
-Discord Shoot Manager supports reusable single-guild shoot-management deployments, with optional membership verification. TVM's installation remains TVM Bot; repository branding and Discord identity are separate. Open an issue describing the problem and expected behavior before proposing substantial workflow changes. Small fixes can go directly to a pull request.
+For a small fix, open a pull request. Before changing a workflow, open an issue with the problem and the result you expect. Report [security issues privately](SECURITY.md).
 
-Use Node.js 22.13+ and `npm ci`. Run `npm run check` before submitting. Add regression tests for behavioral fixes using temporary databases and Discord/mail adapters; tests must not require live credentials. For container changes, also run the smoke checks in [the development guide](docs/development/testing.md).
+Add a regression test for each bug fix. Use temporary databases and simulated Discord and mail responses. Keep credentials, real rosters, and databases out of commits and issue attachments.
 
-Describe the trigger, resulting behavior, and validation in your pull request. Keep changes focused. Preserve authoritative snapshot uploads, inactive account links, existing role ownership, private shoot permissions, and timezone parsing/edit consistency (Toronto by default) unless the change explicitly addresses those policies. Test enabled and disabled membership paths, neutral/legacy configuration, and recovery compatibility when touching them.
+Run the [development checks](docs/development/testing.md) before submitting. Include the container checks if you change the image. When a change affects configuration or recovery, check existing TVM installations as well as new ones.
 
-Append new numbered migrations rather than editing applied ones. Update operator documentation when configuration or user workflows change. Keep secrets, member rosters, and database files out of commits and issue attachments.
+Append a numbered migration for each schema change. Existing databases skip versions they have already applied, even if you edit the original migration.
 
-Use the [documentation index](docs/README.md): guides for tasks, reference for exact contracts, architecture for invariants, operations for runbooks, deployments for TVM-specific policy, decisions for accepted scope, and plans for unimplemented proposals. Run `npm run docs:check`; label implementation versus production rollout honestly. Keep archived upstream documentation historical, not a competing operator guide.
+Update the [operator docs](docs/README.md) when you change a setting or workflow. Flag any changes to roster replacement, inactive account links, role ownership, private channel access, or how the bot edits older schedules.
 
-Contributions remain under AGPL-3.0-or-later. Retain existing copyright notices and attribution.
+Contributions use AGPL-3.0-or-later. Keep copyright notices and attribution intact.

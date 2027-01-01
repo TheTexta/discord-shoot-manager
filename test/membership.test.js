@@ -104,6 +104,21 @@ test('release preserves roles that existed before verification', async (t) => {
     assert.equal(await f.store.claimFor('guild', 'old@example.org'), undefined)
 })
 
+test('release removes a role even if Discord applied the grant but lost its reply', async (t) => {
+    const f = await fixture(t, { external: true })
+    f.live.get('old').delete('exec')
+    const member = await f.guild.members.fetch({ user: 'old' })
+    const grant = member.roles.add
+    member.roles.add = async (role) => {
+        await grant(role)
+        throw new Error('Lost Discord reply')
+    }
+    await assert.rejects(f.membership.addMissingRoles(member, 'old@example.org', 'exec'), /Lost Discord reply/)
+    assert.ok(f.live.get('old').has('exec'))
+    await f.commands.handleRoster(f.interaction('release'))
+    assert.deepEqual([...f.live.get('old')], ['gm'])
+})
+
 test('partial release failure retains the claim and role ownership for retry', async (t) => {
     const f = await fixture(t, { failRemoval: 'exec' })
     await assert.rejects(f.commands.handleRoster(f.interaction('release')), /removal failed/)
@@ -221,7 +236,6 @@ test('verification refreshes roles before recording ownership of an external rol
 
 test('snapshots demote bot-owned roles while keeping mixed external ownership, then restore returning links', async (t) => {
     const f = await fixture(t)
-    // GM existed before migration, while Exec was granted by the bot.
     await f.store.clearRoleManaged('guild', 'old@example.org', 'old', 'member')
     await f.store.replaceRoster('guild', [{ email: 'old@example.org', role: 'gm' }], 'admin')
     await f.membership.reconcile(f.guild)
@@ -244,7 +258,6 @@ test('all tier transitions remove only bot-owned obsolete roles regardless of th
         for (const to of ['gm', 'exec', 'admin']) {
             const f = await fixture(t, { role: from })
             f.config.autoRoleRevocation = false
-            // Simulate bot assignment of the fixture's Admin role.
             if (from === 'admin') f.live.get('old').add('admin')
             await f.store.replaceRoster('guild', [{ email: 'old@example.org', role: to }], 'admin')
             await f.membership.reconcile(f.guild)

@@ -1,23 +1,21 @@
-# Generalisation implementation status
+# Support for other organisations
 
-Status: phases 1–3 implemented, published, and deployed to the existing TVM installation under the separately approved repository rename. Production verification is recorded in the [rename/rollout record](project-rename.md). Scope is defined by [decision 0001](../decisions/0001-platform-scope.md) and the later [identity decision](../decisions/0002-project-identity.md).
+TVM deployed phases 1 through 3 with the [repository rename](project-rename.md). [Decision 0001](../decisions/0001-platform-scope.md) set the scope. [Decision 0002](../decisions/0002-project-identity.md) covered the rename.
 
-| Phase                                 | Implementation                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 — Document current behavior         | Indexed Markdown guides/reference/architecture/development/operations; TVM profile; accepted decisions, clearly proposed plans, archives, and forwarding pages. Existing privacy, role ownership, preview/confirmation, synchronization, and recovery guarantees retained.                                       |
-| 2 — Reusable deployment configuration | Neutral settings with conflict-checked legacy aliases; explicit eligible roles separate from management/production access; validated IANA timezone for parsing/editing; immutable validated partial `UI_TEXT_PATH` overlays and a generic example. TVM defaults retained.                                        |
-| 3 — Optional membership               | Explicit `MEMBERSHIP_ENABLED=false`; no mail, verification secret, membership repository/modules, Unverified management, or membership reconciliation. Enabled-only commands/health/diagnostics; stale interactions rejected privately; shoot draft cleanup, role updates, recovery, and shutdown remain active. |
-| 4 — External deployment acceptance    | Automated isolated fixtures are present; a real second-organisation/test-server installation is separate work. The existing TVM deployment is the approved production rollout target.                                                                                                                            |
-| 5 — Project rename                    | [Approved rollout](project-rename.md): GitHub repository renamed in place to `TheTexta/discord-shoot-manager`; Discord remains TVM Bot.                                                                                                                                                                          |
+1. The [documentation index](../README.md) separates operator instructions, TVM policy, proposals, and historical records.
+2. Operators can [configure](../reference/configuration.md) eligible roles, management, production access, timezone, and wording independently. The bot kept TVM defaults and rejects conflicting aliases.
+3. `MEMBERSHIP_ENABLED=false` lets operators run shoots without email or a roster. The bot rejects old membership interactions privately. Shoot cleanup, role updates, recovery, and shutdown still run.
+4. Automated tests cover isolated installations. A second organisation still needs to verify its own setup on a test server. The owner approved production rollout only for TVM.
+5. The [approved rollout](project-rename.md) renamed the existing GitHub repository to `TheTexta/discord-shoot-manager`. Discord kept the name TVM Bot.
 
-No migration is added and no legacy data, identifier, database filename, service, or volume is renamed. Project branding changes only through the separately approved identity decision. Tests cover compatibility and the no-membership path. See [testing](../development/testing.md); passing local tests do not certify live Discord configuration.
+The release kept the existing data, schema, identifiers, database filename, service, and volume. The [automated checks](../development/testing.md) cover compatibility and operation without membership. Live Discord settings require a separate check.
 
-## Initial local verification — 2026-11-02
+## Local checks on 2026-11-02
 
-Before the later rename/deployment authorization:
+These checks predate the rename and deployment approval:
 
-- `npm run check`: passed lint, formatting, 26 active-document checks, and all 201 tests.
-- `npm audit --omit=dev --audit-level=moderate`: no vulnerabilities reported.
-- Expanded smoke script: passed locally as a non-root user against isolated temporary SQLite files, covering enabled/disabled membership persistence and health.
-- Docker image build/container execution was not run locally because that Docker daemon was unavailable; CI retains image build and smoke checks.
-- No live Discord test-server acceptance, production changes, push, deployment, or rename had been performed at that checkpoint. Subsequent evidence belongs in the [rollout record](project-rename.md).
+- `npm run check` passed lint, formatting, 26 active-document checks, and all 201 tests.
+- `npm audit --omit=dev --audit-level=moderate` reported no vulnerabilities.
+- The expanded smoke script passed locally as a non-root user. It used isolated temporary SQLite files to check persistence and health with membership enabled and disabled.
+- The local Docker daemon was unavailable. CI kept its image build and container smoke checks.
+- No live Discord test-server acceptance, production change, push, deployment, or rename had occurred at this checkpoint. See the [rollout record](project-rename.md) for later evidence.

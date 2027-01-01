@@ -1,53 +1,53 @@
 # Historical implementation notes
 
-Status: historical. This records the initial rollout, not current deployment evidence. For current behavior and operations, see [the documentation index](../README.md) and [deployment instructions](../operations/deployment.md).
+This historical record covers the initial rollout. For current behavior, see the [documentation index](../README.md) and [deployment instructions](../operations/deployment.md).
 
-# TVM Discord email verification plan
+## TVM Discord email verification plan
 
-## Goal
+### Goal
 
-Run a TVM-specific [EmailVerify](https://github.com/lkaesberg/EmailVerify) fork on Coolify. A member privately enters the **email address on the TVM member roster**. The bot sends a one-time code to that address and grants `General Member` after the code is accepted. Editors and producers also receive `Executives (Producers & Editors)`; admins also receive `Admin Team`. Student numbers do not participate in lookup, verification, claims, or rate limits. A domain match alone does not establish membership.
+Run TVM's fork of [EmailVerify](https://github.com/lkaesberg/EmailVerify) on Coolify. A member privately enters their TVM roster email address and receives a one-time code at that address. A valid code grants General Member. Editors and producers also receive Executives (Producers & Editors), and admins also receive Admin Team. Student numbers play no part in lookup, verification, claims, or rate limits. A matching domain alone does not establish membership.
 
-The complete source of the running bot is public at [TheTexta/tvm-discord-bot](https://github.com/TheTexta/tvm-discord-bot), and the bot exposes it with `/source`. Never commit the real roster, credentials, or database. Preserve the upstream AGPL license and attribution.
+At the time, the bot's complete source was public at [TheTexta/tvm-discord-bot](https://github.com/TheTexta/tvm-discord-bot) and available through `/source`. Keep the real roster, credentials, and database out of Git. Preserve the upstream AGPL license and attribution.
 
-## Progress as of 2026-10-01
+### Progress as of 2026-10-01
 
-- The email-only TVM runtime, roster parser, claim database, administrator commands, Resend SMTP integration, Dockerfile, Compose example, and local tests are implemented. The original EmailVerify code remains in the repository but is not the running entry point.
-- Discord credentials work. The bot has joined the TVM server; Server Members Intent, role hierarchy, Manage Roles, and private alert-channel access pass `npm run discord:check`.
-- Cloudflare serves the sending domain's DKIM and return-path records. Resend SMTP accepted a message from `verify@tvm.dextery.dev` to its delivery test address. Confirm the domain's `Verified` status in Resend and test a real controlled inbox before inviting members.
-- A Coolify Dockerfile application is running with a dedicated read-only GitHub deploy key, runtime secrets, and a persistent mount at `/usr/app/config`. The email-based Discord commands are registered.
-- The F26 master file has 103 data rows. A roster with 102 unique addresses and their role tiers is active as version 2: 67 GM, 24 Exec, and 11 Admin. It includes the 12 rows without student numbers and excludes row 74's alternate email, following TVM's earlier choice of row 15's email. The CSV remains outside Git and was removed from the container after import.
-- An encrypted copy of the current SQLite database was saved off server and decrypted into a temporary file to check integrity, roster count, version, and the role-ownership schema.
-- Initial reconciliation affected existing `General Member` assignments. Every affected assignment was restored from Discord's audit trail and confirmed present after deploying the corrected runtime. The bot now tracks whether it granted each role and preserves pre-existing assignments.
+- The email-only runtime, roster parser, claim database, administrator commands, Resend SMTP integration, Dockerfile, Compose example, and local tests were implemented. The repository retained the original EmailVerify code, but the running bot used the TVM entry point.
+- The Discord credentials worked and the bot joined the TVM server. Server Members Intent, role hierarchy, Manage Roles, and private alert-channel access passed `npm run discord:check`.
+- Cloudflare served the sending domain's DKIM and return-path records. Resend SMTP accepted a message from `verify@tvm.dextery.dev` to its delivery test address. Resend domain verification and delivery to a real controlled inbox still needed confirmation before inviting members.
+- A Coolify Dockerfile application ran with a dedicated read-only GitHub deploy key, runtime secrets, and a persistent mount at `/usr/app/config`. The bot registered its email-based Discord commands.
+- The F26 master file contained 103 data rows. Active roster version 2 held 102 unique addresses with role tiers: 67 GM, 24 Exec, and 11 Admin. It included 12 rows with no student number. It excluded the alternate address from row 74 because TVM had chosen row 15's address. The CSV stayed outside Git and was removed from the container after import.
+- An encrypted SQLite copy was saved off server. It was decrypted into a temporary file to check integrity, roster count, version, and the role-ownership schema.
+- Initial reconciliation affected existing General Member assignments. Every affected assignment was restored from Discord's audit trail and confirmed after deployment of the corrected runtime. The corrected bot tracked which roles it granted and preserved pre-existing assignments.
 
-## Membership and verification rules
+### Membership and verification rules
 
-1. Import only current TVM members. The CSV requires `Email` and `Role` headers; other columns are ignored. Accepted roles are GM, Exec Editor, Exec Producer, and Admin. Trim and lowercase addresses for exact lookup. Reject empty, malformed, duplicate, unknown-role, or oversized uploads before changing the active roster.
-2. `/verify` and the verification button open a private email modal. Respond generically whether an address is listed, so the bot does not reveal roster membership.
-3. Limit requests per Discord account and submitted email and cap server-wide sends. Store short-lived rate-limit keys as HMACs instead of raw submitted addresses.
-4. If the email is active, send a six-digit code to that same address. Bind its HMAC to the Discord account, server, email, and roster version. Expire it after 15 minutes and allow at most five attempts.
-5. Recheck the active roster and account claim before granting General Member and the matching Exec or Admin role. One roster email can be claimed by one Discord account, and one account can claim one roster email. Only administrators can release or transfer claims.
-6. Each complete roster upload replaces eligibility and tiers. Reconcile only bot-owned roles; preserve external roles and inactive identity links. Legacy merged rosters transition on the first complete upload. Explicit administrator release and transfer actions still work.
-7. Administrators can upload a CSV with `/upload`. Google Sheet edits require an upload until an authenticated sheet sync is configured.
+1. Import only current TVM members. The CSV requires `Email` and `Role` headers. The bot ignores other columns. Accept GM, Exec Editor, Exec Producer, and Admin. Trim and lowercase addresses for exact lookup. Before changing the active roster, reject empty or oversized uploads and any upload with malformed data, duplicate addresses, or unknown roles.
+2. `/verify` and the verification button open a private email modal. Give the same generic response whether the address is listed or absent to protect roster privacy.
+3. Limit requests per Discord account and submitted email, and cap sends server-wide. Use HMACs for short-lived rate-limit keys instead of storing raw submitted addresses.
+4. For an active email, send a six-digit code to that address. Bind the code's HMAC to the Discord account, server, email, and roster version. The code expires after 15 minutes and allows at most five attempts.
+5. Recheck the active roster and account claim before granting General Member and any matching Exec or Admin role. Each Discord account can claim only one roster email, and each roster email can be claimed by only one account. Only administrators can release or transfer claims.
+6. Each complete roster upload replaces eligibility and role tiers. Reconcile only bot-owned roles. Preserve external roles and inactive identity links. The first complete upload replaces a legacy merged roster. Administrator release and transfer still work.
+7. Administrators use `/upload` to import the CSV. Google Sheet edits require an upload until an authenticated sheet sync is configured.
 
-## Deployment and rollout
+### Deployment and rollout
 
 1. Run `npm test`, `npm run roster:check -- /path/to/eligible-members.csv`, and `npm run discord:check`. Keep the roster CSV outside Git.
-2. Confirm Resend shows `tvm.dextery.dev` as verified, then send `/testmail` to a controlled inbox and check delivery and junk placement. Keep click and open tracking disabled for codes. [Resend domain guide](https://resend.com/docs/add-a-domain)
-3. Keep one Coolify replica and no public HTTP route. Persist the SQLite database at `/usr/app/config/tvm.db` and continue encrypted off-server backups. [Coolify persistent storage](https://coolify.io/docs/core/persistent-storage/storage-mounts/overview)
-4. Pilot with administrators and a small set of roster addresses. Run `/roster status` and `/roster reconcile` until there are no outstanding role changes.
-5. Post the verification button in the unverified channel. Test with a normal Discord account that valid roster email plus code grants the correct roles, while an absent email, wrong code, or already claimed email does not. Test that unverified members cannot access member channels.
-6. Verify restart and redeploy preserve roster and claims. Confirm `/source` opens without a GitHub login. Monitor Coolify logs and the private administrator alert channel.
+2. Confirm that Resend shows `tvm.dextery.dev` as verified. Send `/testmail` to a controlled inbox and check delivery and junk placement. Keep click and open tracking disabled for codes. See the [Resend domain guide](https://resend.com/docs/add-a-domain).
+3. Keep one Coolify replica and no public HTTP route. Persist SQLite at `/usr/app/config/tvm.db` and continue encrypted off-server backups. See [Coolify persistent storage](https://coolify.io/docs/core/persistent-storage/storage-mounts/overview).
+4. Pilot with administrators and a small set of roster addresses. Run `/roster status` and `/roster reconcile` until no role changes remain.
+5. Post the verification button in the unverified channel. Use a normal Discord account to check that a valid roster email and code grant the correct roles. Check that an absent email, wrong code, or already claimed email grants no roles. Verify that unverified members cannot access member channels.
+6. Verify that restart and redeploy preserve roster and claims. Confirm that `/source` opens without a GitHub login. Monitor Coolify logs and the private administrator alert channel.
 
-## Acceptance checks
+### Acceptance checks
 
-| Scenario | Expected result |
-| --- | --- |
-| Active roster email and correct code | `General Member` plus the matching Exec or Admin role granted once |
-| Email absent from roster | No code sent and no role granted; generic private response |
-| Wrong, expired, reused, or stale-version code | Rejected |
-| Second Discord account uses a claimed email | Administrator transfer required |
-| Email omitted from an upload or tier downgraded | Roster eligibility is removed or updated; bot-owned obsolete roles are removed and external roles preserved |
-| Invalid or empty roster upload | Previous active roster remains intact |
-| SMTP or Discord role error | No false success; administrator alerted |
-| Restart, redeploy, and backup restore | Roster and claims remain consistent |
+| Scenario                                        | Expected result                                                                                            |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Active roster email and correct code            | The bot grants General Member and any matching Exec or Admin role once.                                    |
+| Email absent from roster                        | The bot sends no code, grants no role, and replies privately with a generic response.                      |
+| Wrong, expired, reused, or stale-version code   | The bot rejects the code.                                                                                  |
+| Second Discord account uses a claimed email     | An administrator must transfer the claim.                                                                  |
+| Email omitted from an upload or tier downgraded | The bot removes or updates eligibility and removes obsolete bot-owned roles. External roles stay in place. |
+| Invalid or empty roster upload                  | The previous active roster stays in place.                                                                 |
+| SMTP or Discord role error                      | The bot alerts an administrator and does not report success.                                               |
+| Restart, redeploy, and backup restore           | Roster and claims remain consistent.                                                                       |

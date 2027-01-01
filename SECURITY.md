@@ -1,7 +1,9 @@
-# Security reporting
+# Report a security issue
 
-Report vulnerabilities privately through [GitHub’s security advisory form](https://github.com/TheTexta/discord-shoot-manager/security/advisories/new). Do not publish member data, credentials, or exploit details in public issues.
+Use [GitHub's private advisory form](https://github.com/TheTexta/discord-shoot-manager/security/advisories/new). Keep member data, credentials, and exploit details out of public issues.
 
-Include the affected revision, reproduction steps, impact, and a proposed mitigation if available. Use synthetic accounts and addresses. The maintainer will coordinate fixes and disclosure through the private advisory; there is no guaranteed response time.
+Include the affected revision, steps to reproduce the issue, its impact, and any fix you suggest. Use fictional accounts and addresses.
 
-Security fixes target the current `main` branch. Operators should keep deployed source and dependencies current, use one replica, protect database backups, and follow [the operations guide](docs/operations.md).
+The maintainer coordinates fixes and disclosure through the advisory. There is no guaranteed response time. Fixes target `main`.
+
+If you run the bot, keep the code and dependencies current. Run one replica and protect your [database backups](docs/operations/backup-and-restore.md). See the [operations guide](docs/operations.md).

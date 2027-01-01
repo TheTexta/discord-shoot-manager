@@ -1,35 +1,58 @@
 # Set up a deployment
 
-Requires Node.js 22.13+, a dedicated Discord bot/application, and one server per deployment. Start on a test server, not TVM's production token or database. Run one replica per database and token.
+Use Node.js 22.13+, npm, and a dedicated Discord application and bot for one server. Test with a separate server, token, and database. Run one replica per database and token.
 
 ## Choose capabilities
 
-| Mode                            | Setup file                                                        | Requirements                                                                                                                              |
-| ------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Membership with optional shoots | [`.env.example`](../../.env.example)                              | Membership roles, roster, Resend SMTP, verification secret; shoots enabled by all three channel/category IDs.                             |
-| Shoot-only                      | [`shoot-only.env.example`](../../examples/shoot-only.env.example) | `MEMBERSHIP_ENABLED=false`, explicit eligible roles, management/production-access roles, shoot channels; no email or verification secret. |
+- For **membership**, use [`.env.example`](../../.env.example). Membership defaults to enabled and needs membership roles, a complete roster, Resend SMTP credentials for a verified sending domain, and a random `VERIFICATION_CODE_SECRET` of at least 32 characters. Shoots are optional.
+- For **shoots only**, use [`shoot-only.env.example`](../../examples/shoot-only.env.example). Keep `MEMBERSHIP_ENABLED=false` and list eligible roles in `SHOOT_ELIGIBLE_ROLE_IDS`. You do not need a roster, an Unverified role, SMTP, or a verification secret.
 
-Copy the chosen file to `.env.local` and fill the values using the [configuration reference](../reference/configuration.md). Membership defaults to **enabled**, never inferred from whether mail credentials happen to exist. Both capabilities disabled is rejected.
+Copy the example to `.env.local` and fill in the [required settings](../reference/configuration.md). Enable shoots, membership, or both. Missing mail settings do not disable membership. Keep secrets and real rosters out of Git.
 
 ## Prepare Discord
 
-1. Enable **Server Members Intent** in the Developer Portal. This is still needed for role/access updates in shoot-only mode.
-2. Install with `bot` and `applications.commands` scopes. No Message Content Intent is needed.
-3. Configure a private administrator alert text channel. It may be readable only by the bot, configured bot-admin role, owner, and Discord administrators.
-4. If using membership, put the bot above the membership/Unverified roles and grant Manage Roles. Do not grant the bot Administrator merely to bypass setup checks.
-5. If using shoots, create an invitation text channel and separate active/archive categories, and a production-access role with no server-wide permissions below the bot. Grant the [required channel permissions](../reference/permissions.md). For shoot-only operation, explicitly list eligible role IDs; include the bot-admin role if it should confer ordinary participation eligibility.
+1. Enable **Server Members Intent** in the Discord Developer Portal, even for shoot-only deployments. Leave **Message Content Intent** off.
+2. Install the bot with the `bot` and `applications.commands` scopes.
+3. Create a private server text channel for alerts. Limit reading to the bot, the configured bot-admin role, the server owner, and Discord administrators.
+4. If you use membership, grant the bot **Manage Roles** and place its role above the membership and Unverified roles.
+5. If you use shoots, create an invitation text channel and separate categories for active and archived shoots. Let eligible members read and react in the invitation channel. Create a separate production-access role below the bot with no server-wide permissions.
+
+Follow the [permission reference](../reference/permissions.md). The bot needs **Manage Roles** for shoot channel overwrites even in shoot-only mode. Do not grant the bot **Administrator**.
+
+If you use shoots, set these IDs in `.env.local` or in the deployment environment:
+
+```dotenv
+SHOOT_ANNOUNCEMENT_CHANNEL_ID=
+SHOOT_CATEGORY_ID=
+SHOOT_ARCHIVE_CATEGORY_ID=
+PRODUCTION_ACCESS_ROLE_ID=
+```
+
+Set all three channel and category IDs to enable shoots or leave all three unset. The corresponding legacy `TVM_*` aliases still work.
+
+## Check setup and start the bot
+
+From the repository root, install dependencies and run the checks:
 
 ```sh
 npm ci
 npm run check
 npm run discord:check
-npm start
 ```
 
-`discord:check` makes authenticated **GET-only** Discord requests. It checks setup for enabled capabilities, not every human's effective channel access. It requires Discord configuration but no SMTP credentials or verification secret. `npm start` registers the enabled guild commands and can create/synchronize Discord resources; it is not a read-only diagnostic.
+`discord:check` uses authenticated GET requests to check the bot's access. It needs no SMTP credentials or verification secret. It cannot confirm access for every account.
+
+Startup registers commands and can create or update Discord resources. After the checks pass, run `npm start` with the test server's configuration. Restart or redeploy when you enable or disable shoots or membership.
 
 ## Confirm behavior
 
-Use representative test accounts to check: a permitted organiser can create a shoot; eligible members join/leave; outsiders cannot read private chats; closing gives ordinary participants a read-only archive; production visibility is separate from management. For membership, test generic verification feedback and complete-roster preview/confirmation with synthetic addresses you control.
+- For [shoots](shoots.md), test creation, reaction joins and leaves, and access after a direct invitee removes their reaction. Check that outsiders cannot read chats, ordinary participants can read archives but cannot post, and production access is separate from management.
+- For [membership](membership.md), test the generic verification reply and roster preview and confirmation with synthetic addresses you control.
 
-For wording, copy [the generic override example](../../examples/generic-ui-text.json), edit only the values you need, and set `UI_TEXT_PATH`. Do not edit a source fork for each organisation. `SHOOT_TIMEZONE` must remain a valid IANA zone for prefilling legacy schedules; existing TVM setups retain Toronto. New date/time entries are literal text. See [deployment](../operations/deployment.md) before hosting the bot.
+## Set wording and the legacy schedule timezone
+
+To change wording without a fork, copy the [generic override example](../../examples/generic-ui-text.json), edit the values you need, and set `UI_TEXT_PATH`.
+
+Set `SHOOT_TIMEZONE` to a valid IANA zone for editing legacy timestamp schedules. Keep `America/Toronto` for existing TVM setups. New schedule entries use literal text.
+
+Follow the [deployment guide](../operations/deployment.md) before hosting the bot.

@@ -32,7 +32,6 @@ test('SMTP delivery times out when a server accepts connections but never greets
     for (const name of ['connectionTimeout', 'greetingTimeout', 'socketTimeout', 'dnsTimeout']) {
         assert.ok(options[name] > 0 && options[name] <= 20000, `${name} must be bounded`)
     }
-    // Shorten just this test's greeting deadline while exercising real SMTP I/O.
     options.greetingTimeout = 30
     await assert.rejects(mail.sendMail({ fromName: 'TVM', to: 'member@example.org', subject: 'Test', text: 'Test' }), {
         code: 'ETIMEDOUT',

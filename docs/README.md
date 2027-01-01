@@ -1,30 +1,29 @@
-# Documentation
+# Discord Shoot Manager docs
 
-**Discord Shoot Manager** manages private Discord shoot workspaces, with optional roster-based membership verification. TVM's installation remains **TVM Bot**. The reusable runtime is not a multi-server hosted service.
+## Run a server
 
-## Start here
+- [Set up the bot](guides/setup.md)
+- [Organise or join a shoot](guides/shoots.md)
+- [Verify members and replace the roster](guides/membership.md)
+- [Check permissions](reference/permissions.md), [configure the bot](reference/configuration.md), or [look up a command](reference/commands.md)
+- [Deploy the bot](operations/deployment.md), [back up and restore the database](operations/backup-and-restore.md), or [troubleshoot problems](operations/troubleshooting.md)
+- [Check TVM Bot's settings and deployment history](deployments/tvm.md)
 
-| Reader                         | Documentation                                                                                                                                                                                |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New operator                   | [Set up a deployment](guides/setup.md)                                                                                                                                                       |
-| Shoot organiser or participant | [Shoot workspaces](guides/shoots.md)                                                                                                                                                         |
-| Membership administrator       | [Verification and roster management](guides/membership.md)                                                                                                                                   |
-| Server administrator           | [Permissions](reference/permissions.md), [configuration](reference/configuration.md), [commands](reference/commands.md)                                                                      |
-| Hosting operator               | [Deployment](operations/deployment.md), [backup and restore](operations/backup-and-restore.md), [troubleshooting](operations/troubleshooting.md)                                             |
-| Contributor                    | [Architecture](architecture/overview.md), [persistence and recovery](architecture/persistence-and-recovery.md), [testing](development/testing.md), [contribution policy](../CONTRIBUTING.md) |
-| TVM operator                   | [TVM deployment profile](deployments/tvm.md)                                                                                                                                                 |
+## Work on the bot
 
-## Decisions, plans, and history
+- [Contributing](../CONTRIBUTING.md) and [testing](development/testing.md)
+- [Architecture](architecture/overview.md) and [persistence and recovery](architecture/persistence-and-recovery.md)
+- [Platform scope](decisions/0001-platform-scope.md) and [project identity](decisions/0002-project-identity.md)
+- [Proposed checks for member access](plans/permission-diagnostics.md). The bot does not run these checks yet.
 
-- [Accepted platform scope](decisions/0001-platform-scope.md).
-- [Generalisation implementation status](plans/generalisation.md).
-- [GitHub/project rename record](plans/project-rename.md) and [accepted identity decision](decisions/0002-project-identity.md): GitHub identity is independent of TVM Bot.
-- [Verified TVM missing-invitation rollout](deployments/tvm-missing-invitations-20261124.md).
-- [Expanded human-permission diagnostics](plans/permission-diagnostics.md): proposed, not implemented.
-- [Initial rollout history](archive/initial-rollout.md) and [upstream archive](upstream/README.md): historical, not operating instructions.
+## Release history
 
-## Maintaining these docs
+- [Support for other organisations](plans/generalisation.md) and [the repository rename](plans/project-rename.md)
+- [How TVM handled invitations for missing shoot chats](deployments/tvm-missing-invitations-20261124.md)
+- [Initial rollout](archive/initial-rollout.md) and [original EmailVerify docs](upstream/README.md)
 
-Guides explain tasks; reference pages define exact settings, commands, and permission rules; architecture explains invariants; operations describe safe procedures. Link to the authoritative page rather than copying its reference tables. Update documentation in the same change as behavior/configuration. Mark proposals and historical records explicitly; never present local implementation as proof of production rollout.
+## Update the docs
 
-Use synthetic examples only. Never include secrets, real member rosters, database files, or private account/channel reports. Run `npm run docs:check` and `npm run check` before submitting. Markdown formatting and relative links/heading anchors are checked locally and in CI; inherited upstream and archived historical material are excluded from active-document checks.
+Put tasks in guides, settings and commands in the reference, and deployment procedures in operations. Link to the relevant page instead of copying tables. Label proposals and historical records. Only claim a release reached production when you have deployment evidence.
+
+Use fictional examples. Keep secrets, rosters, databases, and private account or channel reports out of the docs.

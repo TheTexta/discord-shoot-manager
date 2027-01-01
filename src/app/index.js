@@ -41,7 +41,6 @@ async function main() {
     function stop() {
         return app.shutdown().catch((error) => {
             console.error('[TVM] Shutdown failed:', error.message)
-            // A hung external operation must not keep a terminating container alive.
             process.exit(1)
         })
     }

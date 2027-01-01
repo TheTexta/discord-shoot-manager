@@ -12,7 +12,6 @@ class SqliteDatabase {
         fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 })
         fs.closeSync(fs.openSync(filename, 'a', 0o600))
         fs.chmodSync(filename, 0o600)
-        // Keep the filename metadata used by existing callers; SQL runs only in the worker.
         this.db = { filename }
         this.pending = new Map()
         this.nextId = 0
@@ -40,7 +39,6 @@ class SqliteDatabase {
             })
         )
         this.queue = Promise.resolve()
-        // Separate table names keep student-number pilot databases ineligible until import.
         this.ready = this._request('open').then(() => migrate(this))
     }
 
@@ -115,7 +113,6 @@ class SqliteDatabase {
                     await this._request('close')
                     await this.exited
                 } finally {
-                    // Also release the worker after an unexpected error or failed close.
                     await this.worker.terminate()
                 }
             })()

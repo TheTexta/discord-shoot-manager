@@ -19,7 +19,6 @@ test('lost channel and announcement responses recover resources without duplicat
     assert.equal(f.channels.size, created)
     assert.equal((await f.store.getShoot(id, IDS.guild)).announcement_id, null)
     assert.equal(f.channels.get(IDS.announce).sends.length, 1)
-    // Expire the nonce so recovery must use the durable marker, not recent-send deduplication.
     for (const message of f.channels.get(IDS.announce).messages.cache.values()) message.nonce = null
     await f.restart()
     await f.service.reconcileAll()

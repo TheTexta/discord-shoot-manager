@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to TVM’s workflows.
+description: Suggest a change to how the bot works.
 body:
     - type: textarea
       id: problem

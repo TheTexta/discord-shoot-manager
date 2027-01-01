@@ -58,7 +58,6 @@ jobs:
                   set -euo pipefail
                   legacy=$(mktemp -d "$RUNNER_TEMP/previous-sqlite-runtime.XXXXXX")
                   trap 'rm -rf "$legacy"' EXIT
-                  # Known previous dependencies exist only in this disposable fixture writer.
                   git fetch --depth=1 origin 8af761e9b2215e0ec50b5256f2f017e71669c9ac
                   git archive 8af761e9b2215e0ec50b5256f2f017e71669c9ac | tar -x -C "$legacy"
                   npm ci --prefix "$legacy" --omit=dev

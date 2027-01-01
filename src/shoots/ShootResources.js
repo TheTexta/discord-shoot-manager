@@ -70,6 +70,7 @@ class ShootResources {
     }
 
     async recoverMessage(channel, shoot, kind) {
+        // Discord only checks nonces for a few minutes. Older sends need the footer marker.
         const marker = shootMarker(shoot.id, kind)
         let before
         while (true) {
@@ -97,13 +98,10 @@ class ShootResources {
         const invitation = kind === 'invitation'
         const column = invitation ? 'announcement_id' : 'brief_id'
         const republish = republishAnnouncement || Boolean(shoot.announcement_republish_pending)
-        // Cleanup remains final while a shoot is closed. Reopening may republish.
         if (invitation && closed && shoot.closed_at != null && this.now() >= shoot.closed_at + 86400000) return null
         if (invitation && shoot.announcement_deleted_at != null && !republish) return null
         let message = await this.fetchMessage(channel, shoot[column], `fetch_${kind}`)
         if (invitation && !message && (shoot[column] || closed) && !republish) {
-            // Routine synchronization honors deletion. Important events may publish
-            // again; persist that intent before sending so ambiguous failures retry.
             if (shoot.announcement_deleted_at == null) {
                 await this.store.updateShoot(shoot.id, { announcement_deleted_at: this.now() })
             }
@@ -113,7 +111,6 @@ class ShootResources {
             await this.store.updateShoot(shoot.id, { announcement_republish_pending: 1 })
         }
         if (!message) message = await this.recoverMessage(channel, shoot, kind)
-        // Missing workspaces may only update/recover an existing invitation, never publish another.
         if (invitation && shoot.status === 'missing' && !message) {
             await this.store.updateShoot(shoot.id, {
                 announcement_deleted_at: shoot.announcement_deleted_at ?? this.now(),
@@ -180,12 +177,9 @@ class ShootResources {
             guild.channels.fetch(this.settings.announcementChannelId)
         )
         if (shoot.closed_at == null && shoot.status !== 'missing') {
-            // Older releases did not store close times. The existing closed message
-            // gives the best available date; persist it once so retries cannot reset it.
-            const message = await this.fetchMessage(channel, shoot.announcement_id, 'fetch_invitation')
-            await this.store.updateShoot(shoot.id, {
-                closed_at: message?.editedTimestamp ?? message?.createdTimestamp ?? this.now()
-            })
+            const invitation = await this.fetchMessage(channel, shoot.announcement_id, 'fetch_invitation')
+            const legacyCloseTime = invitation?.editedTimestamp ?? invitation?.createdTimestamp ?? this.now()
+            await this.store.updateShoot(shoot.id, { closed_at: legacyCloseTime })
             shoot = await this.store.getShoot(shoot.id, shoot.guild_id)
         }
         if (shoot.closed_at == null || this.now() < shoot.closed_at + 86400000) {

@@ -15,14 +15,14 @@ if (!filename || !Number.isSafeInteger(expectedCount) || expectedCount <= 0) {
 
 async function main() {
     const rows = parseRoster(fs.readFileSync(filename, 'utf8'))
-    if (rows.length !== expectedCount) throw new Error('Roster row count differs from expected count')
+    if (rows.length !== expectedCount) throw new Error(`Expected ${expectedCount} roster rows. Found ${rows.length}.`)
     const { guildId, codeSecret, databasePath } = loadRosterConfig()
     const store = new Store(databasePath, codeSecret)
     try {
         const current = await store.rosterEntries(guildId)
         const existing = new Set(current.map((row) => row.email))
         if (existing.size !== expectedCount || rows.some((row) => !existing.has(row.email))) {
-            throw new Error('Candidate emails differ from the active roster; no changes made')
+            throw new Error('The CSV must contain the same email addresses as the active roster. No changes were made.')
         }
         const result = await store.replaceRoster(guildId, rows, 'system:role-migration')
         console.log(`Roster roles updated: ${result.count} entries, version ${result.version}`)

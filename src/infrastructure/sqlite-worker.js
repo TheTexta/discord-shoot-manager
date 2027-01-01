@@ -4,7 +4,6 @@
 const { DatabaseSync } = require('node:sqlite')
 const { parentPort, workerData } = require('node:worker_threads')
 
-// Primary SQLite result codes match the previous driver's code/errno contract.
 const resultCodes = [
     'OK',
     'ERROR',

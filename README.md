@@ -1,54 +1,40 @@
 # Discord Shoot Manager
 
-A self-hosted Discord bot for coordinating private shoot workspaces, with optional roster-based membership verification. Each organisation runs its own bot, configuration, and SQLite database for one Discord server.
+Organise shoots in a Discord server you run. The bot opens a private crew chat, pins the shoot details, and posts an invitation. Invite people directly or let eligible members join by reaction. Close the shoot to archive the chat or reopen it later. The archive is [read-only for ordinary participants](docs/reference/permissions.md).
 
-## Implemented functionality
+The bot can also verify members by email and sync their Discord roles. Each organisation runs its own bot and SQLite database for one server. TVM runs it as [TVM Bot](docs/deployments/tvm.md).
 
-- Create/edit shoots with free-text schedules, reaction joining, direct crew invitations, private chats, and close/reopen archives.
-- Optionally verify one roster email per Discord account, synchronize membership roles, and preview/confirm complete CSV roster replacements.
-- Run shoot-only without email verification; configure eligible/invite-only roles, wording, and timezone.
-- Validate Discord setup, report private operator alerts, and recover persisted shoot resources after restarts.
+## Run the bot on a test server
 
-## Local setup
+Use Node.js 22.13 or later, npm, and a dedicated Discord application. Keep production tokens and databases out of local tests. Never commit credentials or real rosters.
 
-Requires **Node.js 22.13+**, npm, and a dedicated Discord bot/application with a test server. Never use a production token or database for local testing.
+1. Copy one of these files to `.env.local`:
+    - [Shoots only](examples/shoot-only.env.example). Keep `MEMBERSHIP_ENABLED=false` and list the roles that can join. You don't need a roster or email provider.
+    - [Membership with optional shoots](.env.example). Prepare a complete roster, membership roles, Resend SMTP credentials, and a verified sending domain. Set `VERIFICATION_CODE_SECRET` to a random value of at least 32 characters.
+2. Enable **Server Members Intent** in the Discord Developer Portal. Install the bot with the `bot` and `applications.commands` scopes. Leave **Message Content Intent** off.
+3. Follow the [setup guide](docs/guides/setup.md) to configure the [roles and channels](docs/reference/configuration.md). Grant the [required permissions](docs/reference/permissions.md#bot-permissions) without granting **Administrator**. Place the bot above the roles it manages. For shoots, put the production access role below the bot and give it no server-wide permissions.
+4. Run these checks in the repository root:
 
-1. For shoot-only mode, copy [`examples/shoot-only.env.example`](examples/shoot-only.env.example) to `.env.local` in a new checkout. Keep `MEMBERSHIP_ENABLED=false`; no roster, SMTP, or verification secret is needed.
-2. Fill the bot/application/guild IDs, explicit eligible-role IDs, bot-admin and production-access roles, private alert channel, invitation channel, and distinct active/archive categories.
-3. Enable **Server Members Intent** in the Developer Portal; install with `bot` and `applications.commands` scopes. No Message Content Intent is needed.
-4. Grant the [required bot/channel permissions](docs/reference/permissions.md#bot-permissions), not Administrator. The production-access role must have no server-wide permissions and sit below the bot.
+    ```sh
+    npm ci
+    npm run check
+    npm run discord:check
+    ```
 
-For membership instead, copy [`.env.example`](.env.example): membership defaults to enabled and additionally needs membership roles, a complete roster, Resend SMTP credentials with a verified sending domain, and a random `VERIFICATION_CODE_SECRET` of at least 32 characters. Put the bot above all roles it manages. Follow the [setup guide](docs/guides/setup.md) and [configuration reference](docs/reference/configuration.md) for either mode. Never commit secrets or real rosters.
+`discord:check` makes authenticated GET requests to Discord. It checks the bot's access. Use test accounts to confirm who can read and post in private chats and archives.
 
-From the repository root, after filling `.env.local`:
+**Starting the bot registers commands and can change Discord channels, messages, and roles.** Run `npm start` only when the test server is ready. Exported variables take precedence over `.env.local`. The database defaults to `./config/tvm.db`. Run only one process per token and database.
 
-```sh
-npm ci
-npm run check
-npm run discord:check
-npm start
-```
+## Guides
 
-`discord:check` makes authenticated GET-only Discord requests; it does not prove every human's effective access. **Starting the bot registers commands and can create/synchronize Discord resources.** Use representative test accounts to check private-chat and archive access.
+- [Create a shoot, invite crew, and manage the archive](docs/guides/shoots.md)
+- [Verify members and preview a roster replacement](docs/guides/membership.md)
+- [Look up commands](docs/reference/commands.md) or [customise the bot's wording](docs/reference/configuration.md#wording-overrides)
+- [Deploy the bot and rotate secrets](docs/operations/deployment.md), [restore a backup](docs/operations/backup-and-restore.md), or [troubleshoot a failed sync](docs/operations/troubleshooting.md)
+- [Read the architecture notes](docs/architecture/overview.md), [run the tests](docs/development/testing.md), [contribute](CONTRIBUTING.md), or [report a security issue](SECURITY.md)
 
-`npm start` loads `.env.local` when present; exported variables take precedence. The local database defaults to `./config/tvm.db`. Run **one process/replica per database and token**.
-
-## Architecture and design
-
-The CommonJS Node.js runtime uses discord.js, SQLite persistence/migrations, and optional Resend SMTP. SQLite uses Node's bundled `node:sqlite` in a dedicated worker, not a native npm addon; SQL and busy waits do not block Discord I/O. Node 22 still labels this API experimental; see [driver verification and compatibility](docs/development/testing.md#sqlite-driver-checks). `src/app` wires the runtime; `src/shoots` and `src/membership` own independent capabilities; `src/infrastructure` owns storage, mail, and health reporting; `src/shared` holds authorization, validation, and wording contracts. This is not a hosted multi-guild service.
-
-Management authority is separate from production visibility and ordinary shoot eligibility. UI text supports validated partial JSON overrides without a source fork. Legacy `TVM_*` configuration aliases remain supported; conflicting aliases are rejected.
-
-TVM's installation remains **TVM Bot**; the project rename does not change its Discord identity or workspaces. See the [TVM deployment profile](docs/deployments/tvm.md).
-
-## Documentation
-
-- [Documentation index](docs/README.md): operator guides, references, decisions, and clearly marked proposals/history.
-- [Shoot workflows](docs/guides/shoots.md) and [membership/roster operations](docs/guides/membership.md).
-- [Commands](docs/reference/commands.md), [permissions](docs/reference/permissions.md), and [wording overrides](docs/reference/configuration.md#wording-overrides).
-- [Deployment and secret rotation](docs/operations/deployment.md), [backup/restore](docs/operations/backup-and-restore.md), and [troubleshooting](docs/operations/troubleshooting.md).
-- [Architecture](docs/architecture/overview.md), [development checks](docs/development/testing.md), [contributing](CONTRIBUTING.md), and [security reporting](SECURITY.md).
+See the [documentation index](docs/README.md) for decisions, proposals, and deployment records.
 
 ## License and attribution
 
-Based on [EmailVerify](https://github.com/lkaesberg/EmailVerify). Licensed under [AGPL-3.0-or-later](LICENSE); retain the license and upstream attribution. Historical upstream documentation is [archived](docs/upstream/README.md). Keep deployed source public; `/source` links to it.
+Discord Shoot Manager builds on [EmailVerify](https://github.com/lkaesberg/EmailVerify). Keep the [AGPL-3.0-or-later license](LICENSE) and upstream attribution. Publish the source of the deployed bot and link to it through `/source`. The [original EmailVerify docs](docs/upstream/README.md) are archived.

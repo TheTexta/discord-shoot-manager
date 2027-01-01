@@ -160,7 +160,7 @@ test('participant capacity rejects excess joins without breaking existing access
     }
     await f.service.reconcileAll()
     const chat = f.channels.get(shoot.channel_id)
-    assert.equal(chat.permissionOverwrites.cache.size, 101) // 98 participants, bot, @everyone, Admin Team.
+    assert.equal(chat.permissionOverwrites.cache.size, 101)
     await f.react(shoot, 'joined')
     assert.equal(reaction.normal.has(IDS.joined), false)
     assert.equal(chat.permissionOverwrites.cache.has(IDS.joined), false)

@@ -40,7 +40,6 @@ function parseDetails(fields, zone = ZONE, shoot = null) {
         clock = fields.getTextInputValue('time').trim()
         periods = fields.getStringSelectValues('join_period')
     } catch {
-        // Forms opened before a deployment may still use the previous input layout.
         throw new ShootInputError(uiText('shoot.expired'))
     }
     if (periods.length !== 1 || !Object.hasOwn(JOIN_PERIODS, periods[0]))
@@ -55,7 +54,6 @@ function parseDetails(fields, zone = ZONE, shoot = null) {
         clock.length > SCHEDULE_TEXT_LIMIT
     )
         throw new ShootInputError(uiText('shoot.invalidDetails'))
-    // Do not convert legacy timestamps when an edit changes only other details.
     const original = shoot ? scheduleInputs(shoot, zone) : null
     if (
         shoot?.call_time != null &&

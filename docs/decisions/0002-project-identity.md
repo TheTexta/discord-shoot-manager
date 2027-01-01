@@ -1,13 +1,13 @@
-# 0002 — Discord Shoot Manager, deployed as TVM Bot
+# 0002. Discord Shoot Manager and TVM Bot
 
-Status: accepted, 2026-11-02. The owner explicitly approved renaming the repository, pushing changes, and deploying the existing TVM application.
+Accepted on 2026-11-02. The owner approved the repository rename, push, and rollout to the existing TVM deployment.
 
 ## Decision
 
-Use **Discord Shoot Manager** as the project title and `discord-shoot-manager` as the GitHub repository/package identity. Rename the existing public `TheTexta/tvm-discord-bot` repository in place rather than creating a fork or moving ownership. Repository ID, history, issues, access, and deploy-key attachment remain associated with the same project.
+Name the project Discord Shoot Manager and the package `discord-shoot-manager`. Rename the public `TheTexta/tvm-discord-bot` repository in place to `TheTexta/discord-shoot-manager` to retain repository history, issues, access, and the deploy key.
 
-TVM keeps **TVM Bot** as its Discord application/account/server identity. Update public source links, package metadata, CI/image labels, contribution/security links, local remote, and Coolify's source URL. Preserve the existing application UUID, token/application ID, volume/database paths, `TVM_*` compatibility variables, schema history, `tvm:` component identifiers, and shoot recovery markers.
+Keep **TVM Bot** as the Discord identity. Keep the same Discord application and token, Coolify application, service and volume names, database path, and checkout directory so existing installations and maintenance procedures continue to work. [Deployment and recovery contracts](../architecture/persistence-and-recovery.md) remain independent of project branding.
 
 ## Consequences
 
-The reusable backend is the same modular application, deployed independently per organisation. No central backend, new Discord installation, token rotation, new volume, or schema migration is needed. Leave the local checkout directory name and existing operational resource names intact to avoid disrupting other checkouts and maintenance paths. Keep the old GitHub name unused so redirects continue working. See the [rollout record](../plans/project-rename.md).
+The rename required no reinstallation, credential rotation, or schema migration. Keep the old GitHub name unused so redirects continue to work. The [rollout record](../plans/project-rename.md) documents the public source update and production verification.

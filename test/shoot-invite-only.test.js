@@ -129,7 +129,6 @@ test('rejected invite-only reactions do not free occupied seats during capacity 
         })
         await f.store.inviteShootParticipant(shoot.id, id)
     }
-    // Simulate an invited GM reacting, then losing GM while retaining Service Request.
     await f.store.setShootReaction(shoot.id, IDS.invited, true, shoot.announcement_id)
     await f.react(shoot, 'invited', true, { event: false })
     const reaction = await f.react(shoot, 'joined', true, { event: false })

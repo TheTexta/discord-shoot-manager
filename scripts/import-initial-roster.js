@@ -15,7 +15,7 @@ if (!filename || !Number.isSafeInteger(expectedCount) || expectedCount <= 0) {
 
 async function main() {
     const rows = parseRoster(fs.readFileSync(filename, 'utf8'))
-    if (rows.length !== expectedCount) throw new Error('Roster row count differs from expected count')
+    if (rows.length !== expectedCount) throw new Error(`Expected ${expectedCount} roster rows. Found ${rows.length}.`)
     const { guildId, codeSecret, databasePath } = loadRosterConfig()
     const store = new Store(databasePath, codeSecret)
     try {

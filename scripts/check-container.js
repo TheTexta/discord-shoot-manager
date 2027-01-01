@@ -10,7 +10,7 @@ const { spawnSync } = require('node:child_process')
 const { HealthReporter } = require('../src/infrastructure/HealthReporter')
 const { createApp } = require('../src/app/App')
 const { loadUiText } = require('../src/shared/uiText')
-require('../src/app/index') // Importing either module must not start the bot.
+require('../src/app/index')
 
 async function main() {
     assert.notEqual(process.getuid?.(), 0, 'The runtime must run as a non-root user')
@@ -71,7 +71,7 @@ async function main() {
             'Create a shoot'
         )
         console.log(
-            'Container smoke check passed: non-root runtime, worker/bundled SQLite, backup CLI compatibility, migrations, both capability health/storage modes, generic copy, and writable data directory'
+            'Container checks passed. The non-root user can write the database and read it with the SQLite CLI. Health checks passed with and without membership.'
         )
     } finally {
         state = 'stopping'

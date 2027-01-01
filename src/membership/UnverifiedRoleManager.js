@@ -23,7 +23,6 @@ class UnverifiedRoleManager {
             role = roles.get(this.roleId)
             if (!role) throw new Error(uiText('errors.missingUnverified'))
         } else {
-            // Presentation overrides must not select a different managed role.
             const matches = roles.filter((role) => role.name === unverifiedRoleName)
             if (matches.size > 1) throw new Error(uiText('errors.ambiguousUnverified'))
             role =
@@ -57,8 +56,6 @@ class UnverifiedRoleManager {
 
     async syncMember(member) {
         if (!this.needsSync(member)) return null
-        // Events and bulk scans can become stale while waiting for the membership
-        // lock. Recheck Discord before acting; change only this single role.
         member = await member.guild.members.fetch({ user: member.id, force: true }).catch((error) => {
             if (error.code === 10007) return null
             throw error

@@ -1,7 +1,7 @@
 {
     "name": "discord-shoot-manager",
     "version": "1.0.0",
-    "description": "Self-hosted Discord shoot management with optional roster-based membership verification",
+    "description": "A self-hosted Discord bot for organising shoots and verifying members by email",
     "main": "src/app/App.js",
     "scripts": {
         "start": "node --env-file-if-exists=.env.local src/app/index.js",

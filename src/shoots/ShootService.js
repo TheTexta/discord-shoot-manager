@@ -109,7 +109,6 @@ class ShootService {
         }
         await this.reconcileAll({ republishAnnouncements: true })
         if (this.stopped) return
-        // reconcileAll reports its own failures, regardless of which trigger called it.
         this.timer = setInterval(() => this.reconcileAll().catch(() => {}), 60000)
         this.timer.unref()
     }
@@ -184,7 +183,6 @@ class ShootService {
             },
             async () => {
                 try {
-                    // Do not trust command defaults or a previously authorized form.
                     if (!canManageBot(interaction, this.config.adminRoleId)) {
                         await interaction.reply({ content: uiText('shoot.permission'), flags: MessageFlags.Ephemeral })
                         return true
@@ -334,8 +332,6 @@ class ShootService {
                 if (current.announcement_id && current.announcement_deleted_at == null) {
                     const channel = await interaction.guild.channels.fetch(this.settings.announcementChannelId)
                     const message = await this.fetchMessage(channel, current.announcement_id)
-                    // Remove the live reaction first: a stale reaction must not
-                    // immediately restore membership during reconciliation.
                     await this.operation('remove_reaction', () =>
                         message?.reactions.cache
                             .get(EMOJI)
@@ -359,8 +355,6 @@ class ShootService {
             }
             if (action === 'close' || action === 'reopen') {
                 if (!['open', 'closed'].includes(current.status)) throw new ShootInputError(uiText('shoot.pending'))
-                // Honor the current admission policy before changing it, including
-                // reactions added during an outage while the shoot was closed.
                 await this.reconcileReactions(current, members)
                 await this.operation('save_shoot_status', () =>
                     this.store.updateShoot(shoot.id, {
@@ -439,12 +433,6 @@ class ShootService {
         return this.resources.fetchMessage(...args)
     }
 
-    // Durable markers recover a successful Discord send whose response/DB write was lost.
-    // Scan all pages; Discord's enforceNonce alone only deduplicates recent sends.
-    recoverMessage(...args) {
-        return this.resources.recoverMessage(...args)
-    }
-
     async participantIds(shoot, guild, members = this.membersForPass(guild)) {
         const ids = [shoot.organizer_id]
         for (const row of await this.store.shootParticipants(shoot.id)) {
@@ -518,7 +506,6 @@ class ShootService {
             await this.resources.ensureBrief(channel, shoot, { closed, members })
         }
         if (announcement && shoot.join_started_at == null) {
-            // Use the actual publication time even when recovering a lost send response.
             await this.store.updateShoot(id, { join_started_at: announcement.createdTimestamp ?? shoot.created_at })
             shoot = await this.store.getShoot(id, guild.id)
             await this.resources.ensureBrief(channel, shoot, { closed, members })
@@ -565,7 +552,6 @@ class ShootService {
             guild.channels.fetch(this.settings.announcementChannelId)
         )
         const message = await this.fetchMessage(channel, shoot.announcement_id, 'fetch_invitation')
-        // Deleting an invitation preserves membership. Routine sync does not republish it.
         if (!message) {
             await this.store.updateShoot(shoot.id, { announcement_deleted_at: this.now() })
             return
@@ -594,8 +580,6 @@ class ShootService {
                     await this.store.setShootReaction(shoot.id, userId, false, shoot.announcement_id)
                     if (!row.invited && userId !== shoot.organizer_id) admitted.delete(userId)
                 }
-                // Reaction cleanup is cosmetic. A failure here must not prevent
-                // permission synchronization from revoking an ineligible member.
                 try {
                     await this.operation('remove_reaction', () =>
                         message.reactions.cache.get(EMOJI).users.remove(userId)
@@ -605,7 +589,6 @@ class ShootService {
                     await this.report(shoot.id, error, { workflow: 'reaction_cleanup', retrying: true })
                     continue
                 }
-                // Notifications are best-effort; closed DMs must not prevent synchronization.
                 await user.send({ content: uiText('shoot.joinDenied'), allowedMentions: noMentions }).catch(() => {})
                 continue
             }

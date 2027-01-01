@@ -1,11 +1,11 @@
 ## Behavior
 
-Describe the problem, trigger, and resulting behavior.
+What triggered the problem? What happens now?
 
 ## Validation
 
-List checks performed and any remaining limitations. Note configuration, migration, or operator-documentation changes when applicable.
+Which checks did you run? What remains unverified? List any settings or migrations operators need to know about.
 
-- [ ] Updated affected guides/reference/runbooks, or explained why no documentation changes are needed.
-- [ ] Checked legacy TVM and enabled/disabled membership behavior where relevant.
-- [ ] Distinguished local implementation/testing from deployment or production verification.
+- [ ] I updated the affected docs or explained why they still apply.
+- [ ] I checked the affected modes and legacy TVM settings.
+- [ ] I reported local checks separately from deployment and production checks.

@@ -159,7 +159,7 @@ test('production access requires its own role when shoots are enabled', () => {
     )
 })
 
-test('roster maintenance configuration needs only validated database and guild credentials', () => {
+test('roster maintenance loads the server ID, database path, and verification secret without a Discord token', () => {
     assert.deepEqual(
         loadRosterConfig({
             TVM_GUILD_ID: env.TVM_GUILD_ID,

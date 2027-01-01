@@ -34,7 +34,6 @@ function createApp({
         throw new Error('Application dependencies are required')
     const membershipEnabled = config.membershipEnabled !== false
     validateUiText()
-    // Build all interactive components now, including optional shoots, before connecting.
     if (membershipEnabled) {
         emailModal().toJSON()
         codeModal().toJSON()
@@ -58,7 +57,6 @@ function createApp({
         resolveReady = resolve
         rejectReady = reject
     })
-    // Shutdown or an initialization event can precede start().
     readiness.catch(() => {})
     let startPromise
     let stopping = false
@@ -228,8 +226,8 @@ function createApp({
                 ) {
                     throw new Error(
                         membershipEnabled
-                            ? 'Bot cannot manage all configured roles; check its permissions and role position'
-                            : 'Configured shoot or management roles are missing or unsafe'
+                            ? 'The bot cannot manage roles or a configured role is missing. Check role IDs and Manage Roles permission. Place the bot above the roles it assigns.'
+                            : 'Configured shoot or bot admin roles are missing or unsafe. Check that each exists on this server and none is @everyone.'
                     )
                 }
                 const alertChannel = await client.channels.fetch(config.alertChannelId)
@@ -281,7 +279,7 @@ function createApp({
                     logger.log(
                         `[TVM] Unverified role ${unverifiedRole.id}: added ${result.unverified.added}, removed ${result.unverified.removed}, failed ${result.unverified.failed}`
                     )
-                    if (result.revoked) logger.log(`[TVM] Reconciled ${result.revoked} removed claims`)
+                    if (result.revoked) logger.log(`[TVM] Obsolete role assignments removed: ${result.revoked}`)
                 }
                 await shoots.initialize()
                 if (stopping) return

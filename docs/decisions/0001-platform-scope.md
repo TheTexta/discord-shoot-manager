@@ -1,19 +1,19 @@
-# 0001 — Reusable single-guild shoot management
+# 0001. One bot per Discord server
 
-Status: accepted for local implementation, 2026-11-02. Production rollout is separate.
-
-[Decision 0002](0002-project-identity.md) supersedes the temporary hold on project/repository naming below. It does not change deployment isolation, Discord identity, or persistence compatibility.
+Accepted for local implementation on 2026-11-02. Production rollout had separate approval.
 
 ## Decision
 
-Generalise the existing application in the same repository. Each organisation runs one deployment, Discord application/token, configuration, and database for one guild. Shoot management can run without roster verification. Existing TVM and membership-only installations remain supported; membership defaults enabled to avoid accidental access-policy changes.
+Each organisation runs its own Discord application with a separate token, configuration, and database. Operators can set role and channel IDs, timezone, and wording without changing the source.
 
-Keep a modular application rather than introducing a central hosted backend, plugin framework, web dashboard, multi-guild tenancy, or database migration. Configure existing behavior that actually varies: eligible/admin/production roles, resource IDs, deployment timezone, and validated wording overlays.
+Operators can enable shoots, membership, or both. Membership stays on by default to preserve existing access policies. The decision excluded a shared hosting service, plugin framework, and web dashboard.
 
 ## Compatibility
 
-Preserve project/package/repository/Discord names for now; legacy environment aliases; source availability and AGPL attribution; database/volume paths and applied migrations; interaction/recovery identifiers; roster ownership/privacy guarantees; explicit private-channel policy; single-replica operation. Management authority, ordinary eligibility, and production-wide visibility are separate.
+Supporting other organisations required no schema change. Existing installations kept their paths, environment variables, [recovery identifiers](../architecture/persistence-and-recovery.md), roster privacy, role ownership, and [channel permissions](../reference/permissions.md). Run one replica. Keep the deployed source public and retain the [AGPL license and upstream attribution](../../README.md#license-and-attribution).
+
+The initial decision deferred project and repository naming changes. [Decision 0002](0002-project-identity.md) superseded that hold and kept TVM's Discord identity.
 
 ## Consequences
 
-The same source supports TVM Bot and other independently hosted bots without forks. More deployments mean independent operations/backups, not central multitenancy. Roster tiers remain the existing model inside an optional capability. Missing mail credentials fail an enabled membership setup rather than disabling it. New features such as reminders, attendance, and production responsibilities are outside this decision. A [GitHub rename](../plans/project-rename.md) needs a later approved change, not a Discord rename.
+Organisations own their deployments and backups. The optional membership capability keeps the existing roster tiers. Reminders, attendance, and production responsibilities were outside scope. See the [implementation record](../plans/generalisation.md) for rollout status.

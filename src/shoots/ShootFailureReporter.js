@@ -84,7 +84,6 @@ function diagnostics(error) {
     } catch {
         // Never log an unparsed URL: it may contain credentials or interaction tokens.
     }
-    // Only retain source locations, never the stack's first line or arbitrary error text.
     const stack = String(error?.stack || '')
         .slice(0, 12000)
         .split('\n')

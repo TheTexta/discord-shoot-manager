@@ -53,7 +53,6 @@ function checkDocuments(root, files = activeDocuments(root)) {
         if (!/^#\s+\S/.test(text.trimStart()) || [...text.matchAll(/^#\s+/gm)].length !== 1)
             errors.push(`${filename}: use one top-level title at the start`)
         if (unclosedFence) errors.push(`${filename}: unclosed code fence`)
-        // Active docs use ordinary inline links; external destinations are never fetched.
         for (const [, raw] of text.matchAll(/!?\[[^\]\n]*\]\(([^\s)]+)(?:\s+"[^"]*")?\)/g)) {
             if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) continue
             let destination

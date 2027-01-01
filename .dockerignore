@@ -1,4 +1,3 @@
-# Only application sources, manifests, editable text, and operational scripts are build inputs.
 **
 !package.json
 !package-lock.json

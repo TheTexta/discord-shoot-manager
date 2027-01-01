@@ -5,8 +5,6 @@ const { uiText } = require('./uiText')
 
 class AdminOperationError extends Error {}
 
-// Keep the outcome alongside the operation, not in Discord's reply state: a
-// successful write and a failed confirmation are independent outcomes.
 async function withAdminOperation(work) {
     let saved = false
     let completed = false

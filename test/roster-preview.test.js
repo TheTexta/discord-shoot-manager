@@ -100,7 +100,7 @@ test('upload previews omissions and demotions without mutating roster, codes, me
     const before = await f.store.status('guild'),
         audit = await f.store.audit('guild')
     const { request, click, button } = await f.preview()
-    assert.match(request.replies[0].content, /omitted: 1; tier changes: 1, including 1 demotions/)
+    assert.match(request.replies[0].content, /Added: 1\. Omitted: 1\. Tier changes: 1\. Demotions: 1\./)
     assert.equal(button.style, 4)
     assert.equal(JSON.stringify(request.replies).includes('@example.org'), false)
     assert.deepEqual(await f.store.status('guild'), before)
@@ -114,6 +114,21 @@ test('upload previews omissions and demotions without mutating roster, codes, me
     assert.equal(await f.store.pendingFor('guild', 'member'), undefined)
     assert.equal(f.reconciliations(), 1)
     await assert.rejects(f.commands.handleUploadButton(click), /expired|already used/)
+})
+
+test('the bot holds at most 20 roster previews and frees space when they expire', async (t) => {
+    const f = await fixture(t)
+    for (let i = 0; i < 20; i++) {
+        const request = f.interaction()
+        request.user.id = `admin-${i}`
+        await f.commands.uploadRoster(request)
+        assert.equal(request.replies[0].components.length, 1)
+    }
+    await assert.rejects(f.preview(), /Too many roster previews/)
+    f.advance(10 * 60000)
+    const { click } = await f.preview()
+    await f.commands.handleUploadButton(click)
+    assert.equal((await f.store.status('guild')).meta.version, 2)
 })
 
 test('previews bind admin, channel, guild and current authority; invalid clicks cannot consume them', async (t) => {

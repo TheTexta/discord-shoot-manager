@@ -1,3 +1,3 @@
-# Historical implementation notes moved
+# Project history
 
-The original rollout record is [archived](docs/archive/initial-rollout.md). Current documentation starts at [docs/README.md](docs/README.md); implementation status is tracked in the [generalisation plan](docs/plans/generalisation.md).
+See the [initial rollout](docs/archive/initial-rollout.md) and [support for other organisations](docs/plans/generalisation.md). For current instructions, use the [documentation index](docs/README.md).

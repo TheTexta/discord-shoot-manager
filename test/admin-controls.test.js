@@ -109,7 +109,7 @@ async function runtime(t) {
     return { handle: client.listeners('interactionCreate')[0], interaction, commands: app.commands, mail, sent }
 }
 
-test('Admin Team and Discord administrators can use the active runtime’s management commands', async (t) => {
+test('Admin Team and Discord administrators can run management commands', async (t) => {
     for (const authority of [{ role: true }, { role: false, administrator: true }]) {
         const app = await runtime(t)
         for (const command of ['postverify', 'testmail', 'upload', 'roster']) {

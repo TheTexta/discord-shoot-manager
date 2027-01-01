@@ -38,13 +38,11 @@ function createVerificationService({
                 return 'verification.rateLimited'
             return 'verification.codeSent'
         })
-        // Acknowledge before any eligibility lookup, send reservation, account delivery
-        // queue, or SMTP I/O. Neither their latency nor their errors reach the caller.
         await privateReply(interaction, uiText(response), response === 'verification.codeSent' ? [codeRow()] : [])
         if (response !== 'verification.codeSent') return
         try {
             await withVerificationLock(interaction.user.id, async () => {
-                const prepared = await withMembershipLock(() => prepareVerification(interaction.user.id, email))
+                const prepared = await withMembershipLock(() => reserveAndSaveCode(interaction.user.id, email))
                 if (!prepared) return
                 await mail.sendMail({
                     fromName: uiText('email.fromName'),
@@ -54,19 +52,16 @@ function createVerificationService({
                 })
             })
         } catch {
-            // Keep ambiguous deliveries usable. Do not expose SMTP text (which can
-            // contain the destination), or edit the already-generic member response.
-            logger.error('[TVM] Verification delivery failed; see the private administrator alert channel')
+            // SMTP errors can include the recipient even when the message went through.
+            logger.error('[TVM] Could not prepare a verification email or confirm its delivery')
             await alertAdmins(uiText('alerts.emailFailed')).catch(() => {})
         }
     }
 
-    async function prepareVerification(userId, email) {
+    async function reserveAndSaveCode(userId, email) {
         const row = await store.lookup(config.guildId, email)
         if (!row || !(await store.reserveSend(config.guildId, userId, email))) return null
         const code = crypto.randomInt(100000, 1000000).toString()
-        // Save under the membership lock before SMTP I/O. Uploads, releases and
-        // transfers during delivery can invalidate it without a later write reviving it.
         await store.savePending(config.guildId, userId, row.email, code)
         return { email: row.email, code }
     }
@@ -92,8 +87,7 @@ function createVerificationService({
             try {
                 await addMissingRoles(member, result.email, result.role)
             } catch (error) {
-                // Discord may apply a role and lose the response. Keep the claim so an
-                // ambiguous API failure can never leave an untracked member role.
+                // Discord can grant a role even if its reply never arrives.
                 logger.error('[TVM] Role assignment failed:', error?.message || error)
                 await alertAdmins(uiText('alerts.roleFailed'))
                 await privateReply(interaction, uiText('verification.roleFailed'))

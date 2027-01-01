@@ -11,7 +11,7 @@ body:
       id: reproduce
       attributes:
           label: Steps to reproduce
-          description: Use synthetic accounts and redact credentials, email addresses, and member data.
+          description: Use fictional accounts. Remove credentials, email addresses, and member data.
       validations:
           required: true
     - type: input

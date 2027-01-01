@@ -371,7 +371,6 @@ async function fixture(t, { reporting = false, now, membershipEnabled = true } =
         if (add) collection.set(user.id, user)
         else collection.delete(user.id)
         if (event) {
-            // Deliberately uncached/partial event: only identifiers are available.
             await service.onReaction(
                 {
                     emoji: reaction.emoji,
@@ -415,7 +414,5 @@ function allows(channel, userId, flag) {
     const overwrite = channel.permissionOverwrites.cache.get(userId)
     return Boolean(overwrite?.allow.has(flag))
 }
-
-// These tests exercise real SQLite persistence and a Discord adapter that can lose successful responses.
 
 module.exports = { IDS, fields, fixture, allows }

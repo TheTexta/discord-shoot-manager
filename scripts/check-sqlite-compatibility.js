@@ -5,7 +5,44 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { DatabaseSync } = require('node:sqlite')
 const Store = require('../src/infrastructure/Store')
+const { migrations } = require('../src/infrastructure/migrations')
+
+function simulateLegacyTables(db) {
+    db.exec(`
+        ALTER TABLE email_roster DROP COLUMN role;
+        ALTER TABLE email_claims DROP COLUMN managed_role;
+        ALTER TABLE email_claims DROP COLUMN managed_exec_role;
+        ALTER TABLE email_claims DROP COLUMN managed_admin_role;
+        ALTER TABLE shoot_participants DROP COLUMN reaction_message_id;
+        ALTER TABLE shoots DROP COLUMN join_period;
+        ALTER TABLE shoots DROP COLUMN join_started_at;
+        ALTER TABLE shoots DROP COLUMN announcement_deleted_at;
+        ALTER TABLE shoots DROP COLUMN closed_at;
+        ALTER TABLE shoots DROP COLUMN announcement_republish_pending;
+    `)
+}
+
+async function migrationHistory(steps) {
+    const db = new DatabaseSync(':memory:')
+    try {
+        const store = {
+            _exec: (sql) => db.exec(sql),
+            _all: (sql) => db.prepare(sql).all(),
+            _get: (sql) => db.prepare(sql).get()
+        }
+        const history = []
+        for (const { version, name, apply } of steps) {
+            await apply(store)
+            history.push({ version, name, ...(await snapshot(store)) })
+            if (version === 1) simulateLegacyTables(db)
+        }
+        return history
+    } finally {
+        db.close()
+    }
+}
 
 async function snapshot(store) {
     const schema = await store._all(
@@ -22,10 +59,21 @@ async function snapshot(store) {
 
 async function main() {
     const previous = process.argv[2]
-    if (!previous) throw new Error('Pass an isolated previous-runtime checkout with npm ci already completed')
+    if (!previous)
+        throw new Error('Run npm ci --omit=dev in a separate checkout of the previous runtime and pass its path.')
     const previousRoot = path.resolve(previous)
     const previousPackage = require(path.join(previousRoot, 'node_modules/sqlite3/package.json'))
     assert.equal(previousPackage.version, '6.0.1', 'Use the pinned previous driver, not a substitute fixture writer')
+    const { migrations: released } = require(path.join(previousRoot, 'src/infrastructure/migrations'))
+    const expected = await migrationHistory(released)
+    const actual = await migrationHistory(migrations.slice(0, released.length))
+    for (const [index, migration] of expected.entries()) {
+        assert.deepEqual(
+            actual[index],
+            migration,
+            `Restore migration ${migration.version} and append a new migration for schema changes`
+        )
+    }
     const PreviousStore = require(path.join(previousRoot, 'src/infrastructure/Store'))
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tvm-previous-driver-'))
     const filename = path.join(dir, 'synthetic.db')
@@ -114,9 +162,7 @@ async function main() {
         await legacy.ready
         assert.deepEqual(await snapshot(legacy), after, 'Previous driver must reopen replacement writes unchanged')
         assert.equal((await legacy._get('PRAGMA integrity_check')).integrity_check, 'ok')
-        console.log(
-            'SQLite compatibility passed: sqlite3@6.0.1 → worker node:sqlite → sqlite3@6.0.1; committed WAL, all schema/rows, pending verification, ownership, schedules, participants, rollback and integrity'
-        )
+        console.log('SQLite compatibility passed in both directions. Released migrations match.')
     } finally {
         try {
             await replacement?.close()

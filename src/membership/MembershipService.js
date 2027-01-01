@@ -37,7 +37,6 @@ function createMembershipService({
         let added = 0
         for (const kind of desiredKinds(role)) {
             if (member.roles.cache.has(roleIds[kind])) continue
-            // Persist ownership intent before I/O: a lost Discord response remains repairable.
             await store.markRoleManaged(config.guildId, email, member.id, kind)
             member = await member.roles.add(roleIds[kind])
             added++
@@ -59,7 +58,6 @@ function createMembershipService({
     }
     function syncUser(guild, userId) {
         return withMembershipLock(async () => {
-            // Never act on a claim or tier captured by an earlier scan/snapshot.
             const claim = await store.claimForUser(config.guildId, userId)
             const status = await store.status(config.guildId)
             let member = await guild.members.fetch({ user: userId, force: true }).catch((error) => {
@@ -82,7 +80,6 @@ function createMembershipService({
                         member = await member.roles.remove(roleIds[kind])
                         result.revoked++
                     }
-                    // Retain the inactive identity; clear only a completed role removal.
                     await store.clearRoleManaged(config.guildId, claim.email, userId, kind)
                 }
             }
@@ -126,7 +123,6 @@ function createMembershipService({
             if (progress.failed) await alertAdmins(uiText('alerts.claimSync', { failed: progress.failed }))
             if (progress.unverified.failed)
                 await alertAdmins(uiText('alerts.unverifiedSync', { failed: progress.unverified.failed }))
-            // A newer snapshot may have arrived after this scan enumerated its accounts.
             if (((await store.status(config.guildId)).meta?.version || null) !== progress.version) rerun = true
             if (!stopped && !progress.failed && !progress.unverified.failed) lastSuccessAt = Date.now()
             logger.log?.('[TVM] Membership reconciliation:', JSON.stringify(progress))

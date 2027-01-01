@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use strict'
 
-// Named placeholders keep editable wording separate from application values.
 function createTextRenderer(text) {
     return function uiText(key, values = {}) {
         const template = key.split('.').reduce((value, part) => value?.[part], text)
@@ -93,7 +92,6 @@ function loadUiText(filename) {
     return validateUiText(candidate)
 }
 
-// One deployment per process. Resolve immutable overrides once, just like the base JSON.
 const text = loadUiText(process.env.UI_TEXT_PATH?.trim())
 const uiText = createTextRenderer(text)
 module.exports = {

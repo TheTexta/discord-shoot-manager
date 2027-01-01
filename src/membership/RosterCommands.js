@@ -42,10 +42,8 @@ function createRosterCommands({
         for (const [token, preview] of previews) if (preview.expiresAt <= now()) previews.delete(token)
     }
     function uploadRoster(interaction) {
-        // Reserve arrival order before waiting for Discord's acknowledgement response.
         const acknowledged = Promise.resolve().then(() => interaction.deferReply({ flags: MessageFlags.Ephemeral }))
         acknowledged.catch(() => {})
-        // Queue preparation in arrival order. Only a later explicit confirmation writes.
         const next = uploads
             .catch(() => {})
             .then(async () => {
@@ -57,7 +55,6 @@ function createRosterCommands({
                 const rows = parseRoster(await response.text())
                 const outcome = await store.previewRoster(config.guildId, rows)
                 sweepPreviews()
-                // Bound retained roster data; each admin has at most one live preview.
                 for (const [token, preview] of previews)
                     if (preview.userId === interaction.user.id) previews.delete(token)
                 if (previews.size >= 20) throw new Error(uiText('admin.previewBusy'))

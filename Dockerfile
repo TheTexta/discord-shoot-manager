@@ -2,7 +2,6 @@ FROM node:22-bookworm AS dependencies
 
 WORKDIR /usr/app
 COPY package.json package-lock.json ./
-# SQLite is bundled with Node; no native addon, source build, or header download.
 RUN npm ci --omit=dev
 
 FROM node:22-bookworm-slim AS runtime

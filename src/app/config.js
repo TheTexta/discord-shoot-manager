@@ -4,7 +4,6 @@
 const { required, validEmail, validSnowflake } = require('../shared/validation')
 const { IANAZone } = require('luxon')
 
-// Neutral names and legacy TVM names are aliases, never competing sources of truth.
 function setting(env, name, legacy, fallback = null) {
     const value = env[name]?.trim() || null
     const old = legacy ? env[legacy]?.trim() || null : null
@@ -33,7 +32,7 @@ function loadShootConfig(env = process.env) {
     const ids = names.map((name) => setting(env, name, `TVM_${name}`))
     if (ids.every((id) => !id)) return null
     if (ids.some((id) => !id))
-        throw new Error('Configure all three SHOOT_* (legacy TVM_SHOOT_*) channel/category IDs or leave all unset')
+        throw new Error(`Set ${names.join(', ')} together or leave all three blank. The TVM_ aliases also work.`)
     ids.forEach((id, index) => {
         if (!validSnowflake(id)) throw new Error(`Invalid ${names[index]}`)
     })
@@ -70,7 +69,7 @@ function loadDiscordConfig(env = process.env) {
     const membershipRoles = [config.memberRoleId, config.execRoleId, config.adminRoleId].filter(Boolean)
     if (new Set(membershipRoles).size !== membershipRoles.length)
         throw new Error('Configured role IDs must be distinct')
-    if (membershipRoles.includes(config.guildId)) throw new Error('Membership role IDs cannot reference @everyone')
+    if (membershipRoles.includes(config.guildId)) throw new Error('Bot admin and membership roles cannot be @everyone')
     const eligible = env.SHOOT_ELIGIBLE_ROLE_IDS?.trim()
     config.shootEligibleRoleIds = eligible ? eligible.split(',').map((id) => id.trim()) : enabled ? membershipRoles : []
     const inviteOnly = env.SHOOT_INVITE_ONLY_ROLE_IDS?.trim()
@@ -138,7 +137,7 @@ function loadRosterConfig(env = process.env) {
     if (!membershipEnabled(env)) throw new Error('Roster maintenance requires MEMBERSHIP_ENABLED=true')
     const guildId = needed(env, 'DISCORD_GUILD_ID', 'TVM_GUILD_ID')
     const codeSecret = required(env, 'VERIFICATION_CODE_SECRET')
-    if (!validSnowflake(guildId)) throw new Error('Invalid guildId')
+    if (!validSnowflake(guildId)) throw new Error('Set DISCORD_GUILD_ID or TVM_GUILD_ID to a valid Discord server ID')
     if (codeSecret.length < 32) throw new Error('VERIFICATION_CODE_SECRET must contain at least 32 characters')
     return { guildId, codeSecret, databasePath: loadDatabasePath(env) }
 }

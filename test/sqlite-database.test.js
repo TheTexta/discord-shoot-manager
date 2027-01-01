@@ -23,6 +23,16 @@ async function fixture(t) {
     return { store, filename }
 }
 
+test('startup rejects a database migrated by a newer runtime', async (t) => {
+    const { store, filename } = await fixture(t)
+    await store._exec(`INSERT INTO tvm_schema_migrations
+        SELECT MAX(version) + 1, 'future', 0 FROM tvm_schema_migrations`)
+    await store.close()
+    const reopened = new SqliteDatabase(filename)
+    t.after(() => reopened.close())
+    await assert.rejects(reopened.ready, /schema is newer/)
+})
+
 test('worker SQL preserves result shapes, bindings, changes, and recoverable SQLite errors', async (t) => {
     const { store } = await fixture(t)
     await store._exec('CREATE TABLE sample (id INTEGER PRIMARY KEY, text TEXT UNIQUE, data BLOB, optional, flag, at)')
@@ -152,7 +162,6 @@ test('writer contention waits off the event loop and close drains accepted work 
             store._locked(() => {}),
             /Store is closing/
         )
-        // This timer stands in for Discord acknowledgement/heartbeat work while SQLite waits.
         await delay(150)
         assert.equal(completed, false)
         other.exec('COMMIT')

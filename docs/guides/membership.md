@@ -1,37 +1,42 @@
 # Membership verification and rosters
 
-This capability is enabled by default. It can run without shoots. Shoot-only deployments set `MEMBERSHIP_ENABLED=false` and need no roster, verification secret, SMTP, or Unverified role. Disabling membership does not revoke roles, delete data, or make shoots public. See [configuration](../reference/configuration.md).
+Membership is on by default and can run without shoots. Set [`MEMBERSHIP_ENABLED=false`](../reference/configuration.md) to stop membership work without revoking roles, deleting data, or affecting shoot privacy.
 
 ## Verify an account
 
-Use `/verify` or the published button, privately enter the email on the roster, then submit the emailed code. Each email links to one Discord account and each account to one email. Codes expire after 15 minutes and allow five attempts; request/send limits apply. A domain match alone is not eligibility. Student numbers do not participate.
+1. Run `/verify` or click the published verification button.
+2. Enter your roster email in the private form. A matching domain or a student number does not qualify you.
+3. Click **Enter your code** and submit the emailed code. Codes expire after 15 minutes or five incorrect six-digit attempts. Request and send limits apply.
 
-Input validation and rate/availability checks precede a generic reply; eligibility lookup, challenge preparation, and SMTP happen afterward. An absent address receives the same generic reply as a listed one. Delivery errors never edit that reply or expose roster eligibility. SMTP acceptance is not proof of inbox delivery; operators can use `/testmail` with a controlled inbox.
+Each roster email links to one Discord account, and each account links to one email. The bot checks address format, roster availability, and request limits before it sends a generic reply. It checks eligibility and attempts delivery afterward. An unlisted email or delivery failure does not change the reply or reveal eligibility.
 
-TVM's tiers grant General Member, optionally Executives (Producers & Editors), and optionally Admin Team. Other deployments configure the corresponding role IDs and wording, but the roster tier model remains fixed. Roles that existed before bot management are protected independently for each tier. An inactive link is retained so a returning email regains its current tier without another challenge.
+Administrators can publish the button with `/postverify`. To check delivery, use `/testmail` with a controlled inbox. SMTP acceptance does not prove inbox delivery.
 
-`Unverified` is assigned only to humans with no roles other than `@everyone`; it is removed when another role is present. Bots are excluded.
+On TVM, every tier grants **General Member**. `Exec - Editor` and `Exec - Producer` add **Executives (Producers & Editors)**. `Admin` adds **Admin Team**. Other deployments use the same tiers with their own role IDs and wording. The bot assigns **Unverified** to humans with no roles besides `@everyone` and removes it when they gain another role.
 
 ## Replace the complete roster
 
-1. Prepare a CSV with `Email,Role` headers. Accepted roles: `GM`, `Exec - Editor`, `Exec - Producer`, `Admin`. Other columns are ignored. Limit: 2 MiB, 10,000 rows, no duplicate emails.
-2. Validate locally: `npm run roster:check -- /path/to/eligible-members.csv`. Keep the real file outside Git.
-3. Use `/upload` with the **complete** CSV. Review the private additions, omissions, tier changes, and demotions.
-4. The same still-authorized administrator clicks **Replace entire roster** in the original channel. Upload alone changes nothing. Cancel discards the preview.
-5. Inspect `/roster status` for background role synchronization, protected roles, and failures. Confirmation reports database acceptance, not completed Discord synchronization.
+1. Prepare a CSV with `Email,Role` headers. Use `GM`, `Exec - Editor`, `Exec - Producer`, or `Admin`. Extra columns are ignored. Include 1 to 10,000 rows, no duplicate emails, and no more than 2 MiB.
+2. Keep real rosters out of Git. Validate locally with `npm run roster:check -- /path/to/eligible-members.csv`.
+3. Attach the **complete** CSV to `/upload`. Review the private counts for additions, omissions, tier changes, and demotions. Upload alone changes nothing.
+4. Click **Replace entire roster** only if the CSV is complete and correct. Confirm as the same still-authorised admin in the original server and channel. To discard the preview, click **Cancel replacement**.
+5. Check `/roster status` for role sync progress, protected roles, and failures. Confirmation means the database accepted the roster. Role changes run in the background.
 
-Previews expire after 10 minutes, restart, a new preview by that administrator, or any roster replacement. At most 20 previews are held in memory. Confirmation is bound to admin, guild, channel, and expected roster version; stale previews never silently overwrite newer state. Downloads/previews are serialized in arrival order. Invalid/cancelled/expired previews leave roster and verification codes unchanged.
+The bot prepares previews in upload order and holds up to 20 in memory. Previews expire after 10 minutes, a restart, a new preview by the same admin, or a change in roster version. Invalid, cancelled, or expired previews leave the roster and codes intact. Each confirmed replacement increments the version, clears pending codes, and records aggregate changes in the audit log.
 
-Omitted emails lose eligibility; obsolete bot-owned roles are removed. Existing external roles and inactive identity links stay. Offboarding is done by omission from a confirmed replacement, not `/roster release`. External roles may continue conferring shoot eligibility and management authority. Do not assume CSV omission removes those protected privileges. `TVM_AUTO_ROLE_REVOCATION` is retired and ignored.
+To offboard someone, omit their email from the next confirmed roster. Omission removes eligibility but keeps the account link. If the email returns, the member regains their current tier without a new code. The bot removes obsolete roles it owns. Review protected roles separately because they can still grant shoot eligibility or management authority. The bot ignores `TVM_AUTO_ROLE_REVOCATION`.
 
 ## Repair account links
 
-Use `/roster repair email` or `/roster reconcile` to retry roles; `/roster release email` unlinks an account without removing roster eligibility; `/roster transfer email user` moves a link. See the [command reference](../reference/commands.md).
+- Use `/roster repair email` to restore missing roles for an active link. Use `/roster reconcile` to retry role synchronization across the server, including removals.
+- Use `/roster release email` to unlink an account without removing roster eligibility. Use `/roster transfer email user` to move an eligible email's link to another account. See the [command reference](../reference/commands.md).
 
-Saved replacements, transfers, releases, posts, and SMTP acceptance survive confirmation-delivery failure. Do not repeat them merely to obtain a reply. Check status/audit, then repair synchronization. Failed role removals retain ownership for retry; unknown/external ownership is never inferred from possessing a role.
+A failed reply does not undo a saved replacement, transfer, release, verification post, or accepted mail send. Check `/roster status`, `/roster audit`, or the relevant post, inbox, or logs. Do not repeat a saved action just to get a reply. Failed role removals keep their ownership record for retry. The bot never assumes it owns a role because the member holds it.
 
 ## Transition from legacy rosters
 
-Migration 7 preserves merged roster data, links, and role-ownership flags until the first confirmed authoritative snapshot. No role removals occur during that transition. Back up, deploy one replica, upload the complete current roster, review omissions/demotions, and confirm. The database cannot reconstruct old CSV contents.
+Migration 7 keeps the merged roster, account links, and ownership records. Roster synchronization does not revoke roles until the first confirmed complete replacement. The database cannot reconstruct the original CSV files.
 
-Confirmed replacement increments the version, clears pending codes, audits aggregate differences, and activates authoritative control. Rejoining members regain their current tier. Reconciliation can be superseded by a newer snapshot and rereads account state under the shared membership lock. See [persistence and recovery](../architecture/persistence-and-recovery.md).
+Back up the database and deploy one replica. [Replace the complete roster](#replace-the-complete-roster) and check `/roster status` for the new version and role changes.
+
+Rejoining members regain their current tier. See [persistence and recovery](../architecture/persistence-and-recovery.md) for how the bot handles a roster change during a sync.

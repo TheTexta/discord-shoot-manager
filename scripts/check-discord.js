@@ -112,7 +112,7 @@ async function checkDiscord(config, { request = fetch, log = console.log } = {})
     for (const role of botRoles) basePermissions |= BigInt(role.permissions)
     if (membershipEnabled)
         check(
-            'Bot has Manage Roles and sits above all assigned roles',
+            'Bot has Manage Roles and ranks above the roles it assigns',
             targets.every((role) => role && highest > role.position) &&
                 Boolean(basePermissions & PermissionFlagsBits.ManageRoles)
         )

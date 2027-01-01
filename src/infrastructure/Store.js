@@ -5,7 +5,6 @@ const SqliteDatabase = require('./SqliteDatabase')
 const MembershipRepository = require('../membership/MembershipRepository')
 const ShootRepository = require('../shoots/ShootRepository')
 
-// Lifecycle owner and compatibility facade; repositories share one connection and queue.
 class Store extends SqliteDatabase {
     constructor(filename, codeSecret, { membershipEnabled = true } = {}) {
         super(filename)

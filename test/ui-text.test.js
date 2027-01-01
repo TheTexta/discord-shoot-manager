@@ -8,7 +8,6 @@ const path = require('node:path')
 const { uiText, createTextRenderer } = require('../src/shared/uiText')
 
 test('renders codes and account mentions while treating inserted text literally', () => {
-    // Exercise the formatter with fixed templates, independent of admin-edited copy.
     const fixture = {
         email: { codeBody: 'Code: {code}. Repeat: {code}.' },
         admin: { transferred: 'Transferred to <@{userId}>.', operationFailed: 'Failed: {error}' }
